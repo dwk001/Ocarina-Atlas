@@ -14,6 +14,8 @@ import {
   readModstore,
   resetGuideQuestForTests,
   resolveModstoreFilePath,
+  resolveQuestFilePath,
+  defaultModDir,
   sceneOfMap,
   setGuideQuestFeed,
   type QuestContext,
@@ -147,6 +149,13 @@ describe('reading back what the mod found', () => {
     })
   })
 
+  it('keeps the highest a counter was seen at, beside its count', () => {
+    expect(parseModstoreCounts(storeFile({ counts: { 'fire-gorons': 3, 'fire-gorons#peak': 8, 'nope#peak': 2 } }))).toEqual({
+      'fire-gorons': 3,
+      'fire-gorons#peak': 8,
+    })
+  })
+
   it('knows a scene by its map name', () => {
     expect(sceneOfMap('FireTemple')).toBe('FireTemple')
     expect(sceneOfMap('GerudoFortress_Adult')).toBe('GerudoFortress')
@@ -166,8 +175,28 @@ describe('reading back what the mod found', () => {
       path.join('Longshot', 'modstore', 'global', 'local~atlas-route-guide.json'),
     )
     expect(resolveModstoreFilePath({ HOME: '/home/d' }, 'linux')).toBe(
-      '/home/d/.local/share/longshot/modstore/global/local~atlas-route-guide.json',
+      path.join('/home/d', '.local', 'share', 'longshot', 'modstore', 'global', 'local~atlas-route-guide.json'),
     )
+  })
+
+  it('writes the feed into the mod in Longshot\'s default profile when no folder is set', () => {
+    const local = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-local-'))
+    const modDir = defaultModDir({ LOCALAPPDATA: local }, 'win32')
+    expect(modDir).toBe(path.join(local, 'Longshot', 'data', 'profiles', 'default', 'mods', 'local~atlas-route-guide'))
+    expect(defaultModDir({ LOCALAPPDATA: local }, 'linux')).toBeNull()
+    // Not there yet: nothing to write to.
+    expect(resolveQuestFilePath({ LOCALAPPDATA: local }, 'win32')).toBeNull()
+    fs.mkdirSync(modDir!, { recursive: true })
+    fs.writeFileSync(path.join(modDir!, 'mod.toml'), 'id = "local/atlas-route-guide"\n')
+    expect(resolveQuestFilePath({ LOCALAPPDATA: local }, 'win32')).toBe(path.join(modDir!, 'src', 'atlas-guide.json'))
+    // A folder that is set wins.
+    const other = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-mod-'))
+    fs.writeFileSync(path.join(other, 'mod.toml'), 'id = "x"\n')
+    expect(resolveQuestFilePath({ LOCALAPPDATA: local, OCARINA_ATLAS_ROUTE_MOD_DIR: other }, 'win32')).toBe(
+      path.join(other, 'src', 'atlas-guide.json'),
+    )
+    fs.rmSync(local, { recursive: true, force: true })
+    fs.rmSync(other, { recursive: true, force: true })
   })
 
   it('reads the file and is empty when the mod has not run', async () => {

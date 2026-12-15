@@ -233,9 +233,20 @@ function inactiveFeed(): Omit<GuideQuestFeed, 'seq' | 'updatedAt'> {
   return { version: 1, active: false, current: null, quests: [], targets: [], ticks: [], scene: null, zone: null, items: [] }
 }
 
+/**
+ * The mod's folder in Longshot's default profile on Windows (`%LOCALAPPDATA%\Longshot\data\profiles\default\mods\
+ * local~atlas-route-guide`), for when `OCARINA_ATLAS_ROUTE_MOD_DIR` is not set: Atlas started some other way than the
+ * one that set it (a shortcut made before it, or another program) would otherwise feed the mod nothing.
+ */
+export function defaultModDir(env: NodeJS.ProcessEnv = process.env, platform = process.platform): string | null {
+  if (platform !== 'win32') return null
+  const local = env.LOCALAPPDATA?.trim()
+  return local ? path.join(local, 'Longshot', 'data', 'profiles', 'default', 'mods', MOD_ID.replace('/', '~')) : null
+}
+
 /** Where the mod reads the feed: `<mod folder>/src/atlas-guide.json`, beside the route file. */
-export function resolveQuestFilePath(env: NodeJS.ProcessEnv = process.env): string | null {
-  const dir = env.OCARINA_ATLAS_ROUTE_MOD_DIR?.trim()
+export function resolveQuestFilePath(env: NodeJS.ProcessEnv = process.env, platform = process.platform): string | null {
+  const dir = env.OCARINA_ATLAS_ROUTE_MOD_DIR?.trim() || defaultModDir(env, platform)
   if (!dir) return null
   const modDir = path.resolve(dir)
   if (!fs.existsSync(path.join(modDir, 'mod.toml'))) return null
@@ -426,7 +437,8 @@ export function parseModstoreCounts(raw: unknown): Record<string, number> {
   const out: Record<string, number> = {}
   if (!isPlainObject(raw) || !isPlainObject(raw.data) || !isPlainObject(raw.data.counts)) return out
   for (const [targetId, value] of Object.entries(raw.data.counts)) {
-    if (targetIds.has(targetId) && Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 64) {
+    // `<id>#peak` is the highest a counter was seen at, which tells a count-down at 0 that is done from one not started.
+    if (targetIds.has(targetId.replace(/#peak$/, '')) && Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 64) {
       out[targetId] = value as number
     }
   }
