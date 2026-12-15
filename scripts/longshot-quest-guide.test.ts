@@ -70,7 +70,21 @@ vi.mock('longshot/ui', () => {
     Scroll: tag('Scroll'),
     Text: tag('Text'),
     Window: tag('Window'),
-    styles: (o: Record<string, unknown>) => Object.fromEntries(Object.keys(o).map((k) => [k, k])),
+    // Checks the values the way the game's styles() does at load: an alignment is a camelCase word from its list, and
+    // a word value is never a CSS-style hyphenated name (the game refused "flex-start").
+    styles: (o: Record<string, Record<string, unknown>>) => {
+      const align = ['start', 'end', 'flexStart', 'flexEnd', 'center', 'baseline', 'stretch']
+      const justify = ['start', 'end', 'flexStart', 'flexEnd', 'center', 'spaceBetween', 'spaceAround', 'spaceEvenly']
+      const allowed: Record<string, string[]> = { alignItems: align, alignSelf: align, alignContent: align, justifyContent: justify }
+      for (const [name, style] of Object.entries(o)) {
+        for (const [prop, value] of Object.entries(style)) {
+          if (typeof value !== 'string' || value.startsWith('$')) continue
+          if (allowed[prop] && !allowed[prop].includes(value)) throw new TypeError(`styles()'s ${name}.${prop} is not one of ${allowed[prop].join(', ')} (it was "${value}")`)
+          if (/^[a-z]+(-[a-z]+)+$/.test(value)) throw new TypeError(`styles()'s ${name}.${prop} uses a hyphenated name ("${value}")`)
+        }
+      }
+      return Object.fromEntries(Object.keys(o).map((k) => [k, k]))
+    },
     mount: (el: unknown, options: unknown) => {
       const m = { el, options, open: false }
       world.mounts.push(m)
