@@ -72,7 +72,7 @@ import { ItemDetail } from './ItemDetail'
 import { LanguageSelector } from './LanguageSelector'
 import { LichiiStatusPanel } from './LichiiStatusPanel'
 import { Walkthrough, enabledSlot } from './Walkthrough'
-import { ZoneRouteOverlay } from './WalkthroughRoute'
+import { InGameRouteFeed, ZoneRouteOverlay } from './WalkthroughRoute'
 import { GuideRequirements, MapGuideIndex, useGuideEntryId } from './WalkthroughWiki'
 import { PeopleControl, PeopleMarkers } from './AtlasPeople'
 import { getPinReward } from '../lib/walkthrough-detours'
@@ -1221,6 +1221,7 @@ function MappedPlace({
           : 'flex h-dvh flex-col bg-ink-950 max-lg:landscape:flex-row lg:flex-row'
       }
     >
+      <InGameRouteFeed state={tracker.state} />
       <div
         ref={mapContainerRef}
         className="relative min-h-0 flex-[1.3] max-lg:landscape:flex-1 lg:flex-1"
@@ -1592,6 +1593,7 @@ function MaplessPlace({ place, initialItemId }: { place: Place; initialItemId?: 
 
   return (
     <main className="flex h-dvh flex-col bg-ink-950 max-lg:landscape:flex-row lg:flex-row">
+      <InGameRouteFeed state={tracker.state} />
       <div
         className="relative grid flex-none place-items-center p-8 text-center max-lg:landscape:flex-1 lg:flex-1"
         onContextMenu={backToWorldMap}

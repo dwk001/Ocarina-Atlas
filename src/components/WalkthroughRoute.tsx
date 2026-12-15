@@ -1,5 +1,5 @@
 import { Flag } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { pinPosition } from '../lib/coords'
 import { dataset, findPlace } from '../lib/data'
 import { useI18n, type TranslationKey } from '../lib/i18n'
@@ -325,4 +325,89 @@ export function WorldRouteOverlay({ state }: { state: LichiiTelemetryState }) {
       <GoalMarker at={goal} label={t('walkthrough.pinObjective', { title: tWalkthrough(guide.next.title) })} />
     </>
   )
+}
+
+/** How often the in-game route is sent at most, and how often an unchanged one is re-sent. */
+const ROUTE_POST_MIN_MS = 1000
+const ROUTE_POST_KEEPALIVE_MS = 5000
+
+type RoutePayload =
+  | { active: false }
+  | {
+      active: true
+      zone: string
+      mapId: string
+      points: Fraction[]
+      target: 'exit' | 'pin'
+      label: string | null
+      step: string | null
+    }
+
+const roundFraction = (point: Fraction): Fraction => ({
+  x: Math.round(point.x * 10000) / 10000,
+  y: Math.round(point.y * 10000) / 10000,
+})
+
+/**
+ * Sends the live zone trail to Atlas's server, which turns it into world coordinates for
+ * the in-game route guide mod. Renders nothing. It only sends while the walkthrough is on
+ * and the game is live, and the server only passes it to the mod when the user set that up.
+ */
+export function InGameRouteFeed({ state }: { state: LichiiTelemetryState }) {
+  const enabled = useStored(enabledSlot)
+  const guide = useGuideState(state)
+  const { t, tPlace, tWalkthrough } = useI18n()
+  const plan = enabled && guide.live && guide.next ? planGuide(guide) : null
+  const zone = guide.live ? state.placeSlug : null
+  const place = zone ? findPlace(zone) : undefined
+  const mapId = place && state.mapId && place.maps.some((map) => map.id === state.mapId) ? state.mapId : null
+  const aspect = place?.maps.find((map) => map.id === mapId)?.aspect ?? 1
+  const trail = useZoneTrail(guide, plan, state, zone ?? '', mapId, aspect)
+
+  let payload: RoutePayload = { active: false }
+  if (plan && zone && mapId && trail?.live && trail.points && trail.points.length >= 2 && !trail.blocked) {
+    const exit = trail.leave?.kind === 'walk' ? trail.leave : null
+    payload = {
+      active: true,
+      zone,
+      mapId,
+      points: trail.points.map(roundFraction),
+      target: exit ? 'exit' : 'pin',
+      label: exit
+        ? t('walkthrough.targetExit', { place: placeName(exit.to, tPlace) })
+        : guide.next ? tWalkthrough(guide.next.title) : null,
+      step: plan.step ? tWalkthrough(plan.step.text) : null,
+    }
+  }
+  const body = JSON.stringify(payload)
+  useRouteFeedPoster(body, payload.active)
+  return null
+}
+
+/** Posts the newest route body, at most once a second, and again every few seconds while active. */
+function useRouteFeedPoster(body: string, active: boolean) {
+  const sent = useRef({ latest: body, active, body: '', at: 0 })
+  sent.current.latest = body
+  sent.current.active = active
+  useEffect(() => {
+    const tick = () => {
+      const s = sent.current
+      const now = Date.now()
+      if (now - s.at < ROUTE_POST_MIN_MS) return
+      // Nothing to switch off before anything was sent.
+      if (!s.active && s.body === '') return
+      const due = s.latest !== s.body || (s.active && now - s.at >= ROUTE_POST_KEEPALIVE_MS)
+      if (!due) return
+      s.body = s.latest
+      s.at = now
+      void fetch('/api/guide/route', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: s.latest,
+      }).catch(() => {})
+    }
+    tick()
+    const timer = setInterval(tick, 250)
+    return () => clearInterval(timer)
+  }, [])
 }

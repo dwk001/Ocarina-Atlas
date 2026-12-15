@@ -17,3 +17,6 @@ dist-macos-app/
 *.AppImage
 *.dmg
 *.icns
+
+# Written by Ocarina Atlas while it runs, for the Longshot route guide mod
+longshot-mod/src/

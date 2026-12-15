@@ -1,6 +1,7 @@
 import type http from 'node:http'
 import path from 'node:path'
 import type { Plugin } from 'vite'
+import { GUIDE_ROUTE_PATH, handleGuideRouteRequest } from './guide-route-server'
 import type { LichiiTelemetryState } from './lichii-types'
 import {
   getSyncState,
@@ -924,6 +925,15 @@ export async function handleSaveSlotApiRequest(
   return true
 }
 
+/** Handles the walkthrough route feed for the in-game guide mod (`/api/guide/route`). */
+export function handleGuideRouteApiRequest(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  pathname: string,
+): Promise<boolean> {
+  return handleGuideRouteRequest(req, res, pathname, getSafeTelemetryState)
+}
+
 export function lichiiTelemetryPlugin(): Plugin {
   const registerMiddleware = (middlewares: {
     use: (
@@ -955,6 +965,20 @@ export function lichiiTelemetryPlugin(): Plugin {
 
     middlewares.use('/api/saves/slot', (req, res, next) => {
       void handleSaveSlotApiRequest(req, res, '/api/saves/slot')
+        .then((handled) => {
+          if (!handled) next()
+        })
+        .catch(() => {
+          if (!res.headersSent) {
+            res.statusCode = 500
+            res.setHeader('Content-Type', 'application/json; charset=utf-8')
+            res.end(JSON.stringify({ error: 'Internal Server Error' }))
+          }
+        })
+    })
+
+    middlewares.use(GUIDE_ROUTE_PATH, (req, res, next) => {
+      void handleGuideRouteApiRequest(req, res, GUIDE_ROUTE_PATH)
         .then((handled) => {
           if (!handled) next()
         })

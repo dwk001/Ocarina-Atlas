@@ -852,3 +852,41 @@ export function projectToWorldMap(place: Place, mapFraction: Fraction | null): F
     y: Number(clamp(place.pin.y + (mapFraction.y - 0.5) * spread, 0.02, 0.98).toFixed(4)),
   }
 }
+
+/**
+ * The inverse of {@link projectToPlaceMap}: turns a point on a zone map back into game
+ * world X/Z. Returns null when the scene has no capture data, since the map then
+ * carries no scale. Points the forward projection would clamp come back unclamped.
+ */
+export function unprojectFromPlaceMap(
+  sceneKey: string,
+  place: Place,
+  mapId: string | null,
+  at: Fraction,
+): { x: number; z: number } | null {
+  if (!mapId || !Number.isFinite(at.x) || !Number.isFinite(at.y)) return null
+  const placeMap = place.maps.find((m) => m.id === mapId) ?? place.maps[0]
+  if (!placeMap) return null
+
+  const sceneInfo = SCENE_TO_PLACE[sceneKey]
+  const cap = sceneInfo?.captureByMapId?.[placeMap.id] ?? sceneInfo?.capture
+  if (!cap) return null
+  const vb = getSvgViewBox(placeMap.image)
+
+  if (vb) {
+    const scaleX = cap.scaleX ?? 1260.0 / cap.height
+    const scaleZ = cap.scaleZ ?? 1260.0 / cap.height
+    const cx = cap.cx ?? vb.vx + vb.vw / 2 - cap.camX * scaleX
+    const cz = cap.cz ?? vb.vy + vb.vh / 2 - cap.camZ * scaleZ
+    return {
+      x: (at.x * vb.vw + vb.vx - cx) / scaleX,
+      z: (at.y * vb.vh + vb.vy - cz) / scaleZ,
+    }
+  }
+
+  const width = cap.height * placeMap.aspect
+  return {
+    x: (at.x - 0.5) * width + cap.camX,
+    z: (at.y - 0.5) * cap.height + cap.camZ,
+  }
+}

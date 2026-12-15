@@ -239,7 +239,7 @@ export function resetSyncStateForTests(): void {
   listeners.clear()
 }
 
-function sendJson(res: http.ServerResponse, statusCode: number, body: unknown, headOnly = false): void {
+export function sendJson(res: http.ServerResponse, statusCode: number, body: unknown, headOnly = false): void {
   const json = JSON.stringify(body)
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -253,13 +253,13 @@ function sendJson(res: http.ServerResponse, statusCode: number, body: unknown, h
   res.end(json)
 }
 
-class PayloadTooLargeError extends Error {
+export class PayloadTooLargeError extends Error {
   constructor() {
-    super('Request body exceeds 256 KB limit')
+    super('Request body is too large')
   }
 }
 
-function readJsonBody(req: http.IncomingMessage, maxBytes: number): Promise<unknown> {
+export function readJsonBody(req: http.IncomingMessage, maxBytes: number): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     let totalBytes = 0
