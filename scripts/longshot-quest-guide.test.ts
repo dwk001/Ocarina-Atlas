@@ -347,8 +347,11 @@ describe('the quest guide in the game', () => {
     expect(win?.open).toBe(false)
     press(world.systemButton)
     expect(win?.open).toBe(true)
-    // The tab's own bar has no button for it: the steps are on the tab itself.
-    expect(world.footer).toEqual([])
+    // The tab's X button opens and closes it too.
+    expect(world.footer).toHaveLength(1)
+    world.clock += 1_000
+    world.footer[0]?.()
+    expect(win?.open).toBe(false)
   })
 
   it("takes one press seen by both the keybind and the mod's own read of the pad as one press", () => {

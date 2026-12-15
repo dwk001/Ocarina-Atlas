@@ -832,7 +832,10 @@ export async function startQuestGuide(): Promise<void> {
     const page = createPausePage({ id: "quest-guide", label: "Quest Guide" }, { after: "collection" });
     pageBody = page.mount(<QuestGuidePage rev={++rev} />);
     // Each visit starts on the quest the guide is on, at its list of steps.
+    let entered = false;
     page.onEnter.on(() => {
+      if (!entered) log.info("Atlas Quest Guide: the Quest Guide tab opened.");
+      entered = true;
       if (!stepsWindow?.isOpen) {
         viewQuest = -1;
         detailStep = null;
@@ -840,6 +843,17 @@ export async function startQuestGuide(): Promise<void> {
       }
       drawPage();
     });
+    page.onExit?.on(() => {
+      detailStep = null;
+      focusStep = null;
+    });
+    // As the build where the tab last showed had it: X opens the steps window from the tab too.
+    if (has("game.pauseMenu.addFooterButton")) {
+      const button = page.addFooterButton({ label: "Steps window", button: "x" });
+      button.pressed.on(() => openSteps());
+    }
+    page.setVisible?.(true);
+    log.info("Atlas Quest Guide: added the Quest Guide tab after Key Items.");
   });
 
   tryStart("the steps window", () => {
