@@ -66,6 +66,30 @@ None of this has been seen in a game run yet, so a first run should check two th
 Other settings (how far ahead the lane goes, the chevrons' size and height) are constants at the top of
 `mod/main.ts`.
 
+What the first run on Dec 15 showed, on Longshot `nightly-1542-8517336a`: the mod passed `mod check`, the lane drew
+flat on the Fire Temple floor from Link toward the door, and the game's and Atlas's positions were 0.0 to 0.2 m
+apart (units match). Longshot asks for the mod's permissions again each time it starts in developer mode.
+
+## Play-test checklist
+
+Play normally (walk, take doors) rather than using Longshot's debug teleport, which hung on a loading screen twice
+in the first run. Atlas on, walkthrough mode on, the map open on the place you are in.
+
+1. **A route with turns.** Pick a step whose route bends, in an overworld place (Kakariko, Hyrule Field). The lane
+   should run along the route and around the bends, and a `>>>` (or `<<<`) should stand just past each of the next
+   two turns, pointing the way to go and pulsing brighter as you get near.
+2. **Tile facing on a diagonal.** On a stretch that runs diagonally, the lane's edges should run along the route.
+   If the tiles sit crossways, set `FLIP_YAW = true` in `mod/main.ts` and save.
+3. **Ground height.** Walk the lane up a slope or stairs. It should stay on the ground instead of floating or
+   sinking. A few seconds after a route appears, the log has a line `ground for route N: X heights found, Y not
+   found, floor from A to B m`: many "not found" means the game's ground lookups are not finding the floor.
+4. **The destination pin.** Walk until the route's end is in view: a blue pin with a ring on the ground and the
+   destination's name above it.
+5. **Doors and loads.** Go through a door or a loading zone with the lane showing. Everything should vanish during
+   the load and come back about three seconds after, with the new place's route.
+6. **Is the loading hang the mod's?** If a load hangs, note where, then try the same load once with the mod off
+   (start Longshot normally instead of `mod run`). A hang without the mod is Longshot's.
+
 ## Files
 
 - `mod.toml`: the manifest.

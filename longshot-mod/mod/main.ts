@@ -60,6 +60,8 @@ const STALE_MS = 20_000;
 const AFTER_LOAD_MS = 2_500;
 /** Ground height lookups asked per tick (the game allows 64 a frame). */
 const HEIGHT_QUERIES_PER_TICK = 16;
+/** Ground height lookups waiting on the game at once, at most. */
+const MAX_PENDING_HEIGHTS = 32;
 
 const BLUE = "#2f8cff";
 const ROUTE_FILE = "src/atlas-route.json";
@@ -91,10 +93,18 @@ let visibleNow = false;
 const heights = new Map<string, number | null>();
 const pending = new Set<string>();
 let navWorks = true;
+/** True from a map's load starting until it ends: the mod asks the game nothing then. */
+let loading = false;
+/** Counts map loads, so a height that comes back after the map changed is dropped. */
+let mapEpoch = 0;
+/** When the ground check for the current route was logged (its seq), and when the route was first seen. */
+let groundLoggedSeq = -1;
+let routeFirstSeenAt = 0;
 
 // ---- Reading Atlas's file ----
 
 async function readRoute(): Promise<void> {
+  if (loading) return;
   try {
     const parsed = parseRouteFile(await files.json(ROUTE_FILE));
     lastReadError = "";
@@ -124,19 +134,22 @@ function cachedHeight(at: XZ): number | null | undefined {
 }
 
 function askHeight(at: XZ, nearY: number, budget: { left: number }): void {
-  if (!navWorks || budget.left <= 0) return;
+  if (!navWorks || loading || budget.left <= 0 || pending.size >= MAX_PENDING_HEIGHTS) return;
   const key = heightKey(at);
   if (heights.has(key) || pending.has(key)) return;
   budget.left--;
   pending.add(key);
+  const epoch = mapEpoch;
   nav
     .closest({ x: at.x, y: nearY + 1, z: at.z }, { radius: 4 })
     .then((p) => {
+      if (epoch !== mapEpoch) return;
       // Keep the floor only when it is right under the point, not a ledge beside it.
       const ok = p && Math.hypot(p.position.x - at.x, p.position.z - at.z) < 1.5;
       heights.set(key, ok ? p.position.y : null);
     })
     .catch((e: unknown) => {
+      if (epoch !== mapEpoch) return;
       if (String(e).includes("NotAvailable")) {
         navWorks = false;
         log.warn("Atlas Route Guide: ground height lookups are not available in this build; the lane follows Link's height.");
@@ -321,6 +334,7 @@ function tick(): void {
 
   if (r.seq !== loggedSeq) {
     loggedSeq = r.seq;
+    routeFirstSeenAt = now;
     const atlas = r.player ? `(${r.player.x.toFixed(2)}, ${r.player.z.toFixed(2)})` : "unknown";
     log.info(
       `Atlas Route Guide: route ${r.seq} in ${r.zone ?? "?"}, ${r.points.length} points, ${r.turns.length} turns. ` +
@@ -347,6 +361,28 @@ function tick(): void {
   }
   drawTurns(r, here, pos.y, seconds, budget);
   drawTarget(r, pos.y, seconds, budget);
+  logGround(r.seq, now, pos.y);
+}
+
+/** Once a route has been up a few seconds, says how many of its ground heights the game found. */
+function logGround(seq: number, now: number, playerY: number): void {
+  if (groundLoggedSeq === seq || now - routeFirstSeenAt < 4000) return;
+  groundLoggedSeq = seq;
+  let found = 0;
+  let missed = 0;
+  let low = Number.POSITIVE_INFINITY;
+  let high = Number.NEGATIVE_INFINITY;
+  for (const h of heights.values()) {
+    if (typeof h === "number") {
+      found++;
+      low = Math.min(low, h);
+      high = Math.max(high, h);
+    } else missed++;
+  }
+  const range = found ? `, floor from ${low.toFixed(2)} to ${high.toFixed(2)} m (Link at ${playerY.toFixed(2)})` : "";
+  log.info(
+    `Atlas Route Guide: ground for route ${seq}: ${found} heights found, ${missed} not found${navWorks ? "" : " (lookups unavailable)"}${range}.`,
+  );
 }
 
 // ---- Start ----
@@ -364,12 +400,16 @@ async function start(): Promise<void> {
     void readRoute();
   });
 
+  // During a load the mod asks the game nothing: no file reads, no ground lookups, no drawing.
   game.mapLoading.on(() => {
+    loading = true;
+    mapEpoch++;
     hiddenUntil = Number.POSITIVE_INFINITY;
     heights.clear();
     hideAll();
   });
   game.mapLoaded.on(() => {
+    loading = false;
     hiddenUntil = time.now() + AFTER_LOAD_MS;
   });
 

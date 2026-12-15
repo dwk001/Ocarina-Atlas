@@ -13,6 +13,10 @@ const world = vi.hoisted(() => ({
   update: [] as (() => void)[],
   every: [] as (() => void)[],
   logs: [] as string[],
+  loading: [] as (() => void)[],
+  loaded: [] as (() => void)[],
+  reads: 0,
+  navCalls: 0,
 }))
 
 function shape(kind: string, at: V, opts: Record<string, unknown> = {}): unknown {
@@ -33,17 +37,23 @@ vi.mock('longshot', () => ({ NotFoundError: class NotFoundError extends Error {}
 vi.mock('longshot/game', () => ({
   default: {
     update: { on: (f: () => void) => world.update.push(f) },
-    mapLoading: { on: () => {} },
-    mapLoaded: { on: () => {} },
+    mapLoading: { on: (f: () => void) => world.loading.push(f) },
+    mapLoaded: { on: (f: () => void) => world.loaded.push(f) },
   },
 }))
 vi.mock('longshot/player', () => ({ default: { state: () => world.player } }))
 vi.mock('longshot/nav', () => ({
-  default: { closest: async (p: V) => ({ position: { x: p.x, y: 2, z: p.z }, distance: 0 }) },
+  default: {
+    closest: async (p: V) => {
+      world.navCalls++
+      return { position: { x: p.x, y: 2, z: p.z }, distance: 0 }
+    },
+  },
 }))
 vi.mock('longshot/files', () => ({
   default: {
     json: async () => {
+      world.reads++
       if (world.file === null) {
         const { NotFoundError } = await import('longshot')
         throw new NotFoundError('missing')
@@ -102,6 +112,10 @@ describe('Atlas Route Guide mod', () => {
     world.update.length = 0
     world.every.length = 0
     world.logs.length = 0
+    world.loading.length = 0
+    world.loaded.length = 0
+    world.reads = 0
+    world.navCalls = 0
     world.clock = 1000
     vi.resetModules()
   })
@@ -157,6 +171,44 @@ describe('Atlas Route Guide mod', () => {
     // 25 s with no new write from Atlas.
     for (let i = 0; i < 26; i++) await frame(1000)
     expect(world.shapes.every((s) => !s.visible)).toBe(true)
+  })
+
+  it('asks the game nothing while a map loads, then shows the route again', async () => {
+    world.file = route
+    world.player = { position: { x: 0, y: 1, z: 0 } }
+    await import('../longshot-mod/mod/main.ts')
+    await flush()
+    await frame()
+    await frame()
+    expect(world.shapes.some((s) => s.visible)).toBe(true)
+
+    for (const f of world.loading) f()
+    world.player = null
+    const reads = world.reads
+    const navCalls = world.navCalls
+    for (let i = 0; i < 20; i++) await frame(200)
+    expect(world.reads).toBe(reads)
+    expect(world.navCalls).toBe(navCalls)
+    expect(world.shapes.every((s) => !s.visible)).toBe(true)
+
+    for (const f of world.loaded) f()
+    world.player = { position: { x: 0, y: 1, z: 0 } }
+    await frame(200)
+    expect(world.shapes.every((s) => !s.visible)).toBe(true) // still waiting for Atlas to catch up
+    world.file = { ...route, updatedAt: 9 }
+    for (let i = 0; i < 15; i++) await frame(200)
+    expect(world.reads).toBeGreaterThan(reads)
+    expect(world.shapes.some((s) => s.visible)).toBe(true)
+  })
+
+  it('logs how many ground heights it found', async () => {
+    world.file = route
+    world.player = { position: { x: 0, y: 1, z: 0 } }
+    await import('../longshot-mod/mod/main.ts')
+    await flush()
+    for (let i = 0; i < 50; i++) await frame(120)
+    const line = world.logs.find((l) => l.includes('ground for route 1'))
+    expect(line).toMatch(/\d+ heights found, 0 not found, floor from 2\.00 to 2\.00 m \(Link at 1\.00\)/)
   })
 
   it('waits quietly while there is no route file', async () => {
