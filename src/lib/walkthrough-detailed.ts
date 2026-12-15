@@ -406,19 +406,117 @@ export const detailedSteps: Readonly<Record<string, readonly DetailedStep[]>> = 
     },
   ],
   'iron-boots': [
-    { text: 'Walk behind King Zora’s frozen throne to reach Zora’s Fountain.', at: { zone: 'zoras-domain', at: { x: 0.945, y: 0.752 } } },
-    { text: 'Jump across the floating ice to the Ice Cavern entrance at the north of the fountain.', at: { zone: 'zoras-fountain', at: { adulto: { x: 0.62, y: 0.09 } } } },
-    { text: 'Fill an empty bottle with Blue Fire and pour it on the red ice to melt it.' },
-    { text: 'In the sliding block room, push the block to reach every silver rupee and open the exit.' },
-    { text: 'Defeat the White Wolfos to reach the Iron Boots. Sheik teaches you the Serenade of Water on the way out.' },
+    {
+      text: 'Walk behind King Zora’s frozen throne to reach Zora’s Fountain.', at: { zone: 'zoras-domain', at: { x: 0.945, y: 0.752 } },
+      details: [
+        'Bring at least one empty bottle, two if you have them. You need them for Blue Fire inside the cavern and again for King Zora afterwards.',
+        'As an adult, go up Zora’s River from the northeast of Hyrule Field and play Zelda’s Lullaby at the waterfall at the far end to enter Zora’s Domain. The whole domain is frozen.',
+        'Climb to King Zora’s ledge on the upper level. He is sealed in a block of red ice. Walk past him along the side of the throne; the passage behind it leads out to Zora’s Fountain.',
+      ],
+    },
+    {
+      text: 'Jump across the floating ice to the Ice Cavern entrance at the north of the fountain.', at: { zone: 'zoras-fountain', at: { adulto: { x: 0.62, y: 0.09 } } },
+      details: [
+        'The fountain is frozen over, with chunks of ice drifting on the water. Hop from floe to floe toward the cave mouth at the back (north) of the fountain.',
+        'If you fall in, climb back onto a floe further out. The floe closest to the shore can’t be climbed from the water, so aim for the next one.',
+        'Optional: a Piece of Heart sits on the ice to the east, past the slowly turning floes.',
+        'Inside the cave entrance, the first room has icicles. Break the ones on the ground with your sword. The ones that drop from the ceiling miss you if you keep walking.',
+      ],
+    },
+    {
+      text: 'Fill an empty bottle with Blue Fire and pour it on the red ice to melt it.',
+      details: [
+        'Freezard room: four Freezards (ice statues that breathe frost). Hookshot up close, wait for a breath to end, then slash. Beating all four opens the way on.',
+        'Spinning blade room: a large blade sweeps the middle of the floor. Collect five silver rupees: three out in the blade’s path, one among the blue icicles, and one on the raised platform. The snowy rim around the edge is safe ground to wait on. Getting all five opens the gate.',
+        'Blue Fire room: climb the ledges on the right and hop across the platforms. Ice Keese (blue bats) freeze you, so shoot them with your bow as they come. Stand in front of the blue flame and use an empty bottle to scoop up Blue Fire.',
+        'Pour Blue Fire on the red ice around the chest in this room to get the Dungeon Map. Scoop up more Blue Fire before you leave.',
+        'Go back to the spinning blade room and pour Blue Fire on the red ice wall on the west side. That is the way forward.',
+        'Optional: red ice on the blade room’s east side hides the Compass and, further in, a Piece of Heart. Neither is needed to finish.',
+      ],
+    },
+    {
+      text: 'In the sliding block room, push the block to reach every silver rupee and open the exit.',
+      details: [
+        'This room has a big ice block you push, and slippery ice that keeps it sliding until it hits something. Five silver rupees open the exit.',
+        'One rupee can be reached without the block. Three are on high spots: slide the block next to each ledge and climb on it to step across. The last one is sealed in red ice, so pour Blue Fire on it.',
+        'If the block slides into the water it comes back to where it started, so you can try again.',
+        'There is a Blue Fire brazier in the southwest corner. Refill your bottles here before you leave, ideally two of them, so you have Blue Fire for King Zora.',
+        'When all five are collected the door to the next area opens.',
+      ],
+    },
+    {
+      text: 'Defeat the White Wolfos to reach the Iron Boots. Sheik teaches you the Serenade of Water on the way out.',
+      details: [
+        'Melt the red ice in the corridor ahead with Blue Fire to reach the White Wolfos, a white wolf that dodges and then lunges.',
+        'Keep a little distance and hold your shield up. When it lunges and misses, slash it straight away, or sidestep and hit it from the side. Don’t swing first, or it will dodge.',
+        'Beating it makes a chest appear with the Iron Boots. Sheik then appears and teaches you the Serenade of Water, which warps you to Lake Hylia.',
+        'To leave, equip the Iron Boots and drop into the water hole behind the chest. Walk through the underwater door back to the Freezard room, then take the boots off, since they make you very slow.',
+        'Refill Blue Fire if you need to, go back to Zora’s Domain, and pour Blue Fire on King Zora’s red ice. Talk to him and he gives you the Zora Tunic, which lets you breathe underwater. You need both the tunic and the boots for the Water Temple.',
+      ],
+    },
   ],
   water: [
-    { text: 'Go to Lake Hylia. Equip the Zora Tunic and the Iron Boots and sink to the lake bed by the temple.', at: { zone: 'lake-hylia', at: { x: 0.48, y: 0.64 } } },
-    { text: 'Hookshot the switch above the sunken door to open it.' },
-    { text: 'Follow Ruto up to the first Triforce mark and play Zelda’s Lullaby to change the water level. Check the lower doors each time the water drops.' },
-    { text: 'At the middle level, look under the floating platform in the central tower.' },
-    { text: 'Defeat Dark Link for the Longshot, then use it to reach the Boss Key and the boss route from the highest water level.' },
-    { text: 'Pull Morpha’s core out of the water with the Longshot and hit it with your sword.' },
+    {
+      text: 'Go to Lake Hylia. Equip the Zora Tunic and the Iron Boots and sink to the lake bed by the temple.', at: { zone: 'lake-hylia', at: { x: 0.48, y: 0.64 } },
+      details: [
+        'Before you go, make sure you have the Zora Tunic, the Iron Boots, the Hookshot, bombs, your bow and Din’s Fire if you have it. Without the Zora Tunic you drown after a short time underwater.',
+        'Play the Serenade of Water to warp to the island in Lake Hylia. The lake has drained to a small pool around the temple.',
+        'Put on the Zora Tunic, walk to the north side of the island, equip the Iron Boots and drop into the water. You sink straight to the lake bed in front of the temple’s gate.',
+      ],
+    },
+    {
+      text: 'Hookshot the switch above the sunken door to open it.',
+      details: [
+        'Above the closed gate there is a diamond-shaped crystal switch. Hookshot it and the gate rises.',
+        'Walk inside, take off the Iron Boots, and you float up to the entrance ledge. Ahead is the main hall: a huge flooded room with a tall tower in the middle. The temple has three water levels, and the whole dungeon is about changing between them with Zelda’s Lullaby at Triforce plaques on the walls.',
+        'Put the boots back on and sink to the bottom floor of the main hall.',
+      ],
+    },
+    {
+      text: 'Follow Ruto up to the first Triforce mark and play Zelda’s Lullaby to change the water level. Check the lower doors each time the water drops.',
+      details: [
+        'On the bottom floor, take the east passage between two unlit torches. Princess Ruto is in the room at the end. Take off the boots and follow her as she swims up the shaft to the top.',
+        'In the room up there, beat the Spikes (round spiked creatures that roll at you). Block them with your shield or Hookshot them to flip them, then hit them. The Dungeon Map appears.',
+        'Go back out next to the shaft and play Zelda’s Lullaby at the Triforce plaque on the wall. The water drains to the lowest level.',
+        'Small key 1: drop back down Ruto’s shaft to the bottom. Light the two torches by the door, by shooting arrows through a lit flame or with Din’s Fire. Behind the door, Shell Blades (clams) only take damage when they open, so Hookshot the pink inside of each. The chest has a key.',
+        'Small key 2: back in the drained main hall, find the passage on the ground floor with a large block. Push the block into the water channel, sink through with the boots, and take them off at the far end to climb out. Shoot the Tektite across the gap and hit the crystal switch to raise a water spout you can cross on.',
+        'In the next room a strong current flows past a dragon statue. Let it carry you to the sunken ledge opposite the entrance and put the boots on. Hookshot the target in the side tunnel, shoot the switch inside the dragon’s mouth, then Hookshot through the gate before it shuts. Pass the Shell Blades, take the boots off to rise, and open the chest for the key.',
+      ],
+    },
+    {
+      text: 'At the middle level, look under the floating platform in the central tower.',
+      details: [
+        'Middle water level: in the main hall, unlock the door at the base of the central tower. At the end of the walkway inside, look up, Hookshot the target above, and play Zelda’s Lullaby at the plaque there. The water rises to the middle level.',
+        'Small key 3: equip the Iron Boots and sink through the opening under the floating square platform in the tower. Keep clear of the spikes by the walkway. In the room below, hit the crystal switch near the entrance, then beat the Shell Blades and Spikes it releases. A grate opens in the ceiling; stand under it, take off the boots, float up, and open the chest.',
+        'Small key 4: leave the tower, sink to the east torch passage, and go back to Ruto’s room. Rise to the new ledge at middle height and bomb the cracked wall. The chest behind it has a key.',
+        'Compass: at middle water level, take the passage marked by two pots. Use the Hookshot targets to get past the spike wall. The big chest sits behind a water spout; shoot the crystal in the corner so the spout drops, then open the chest while it is down.',
+      ],
+    },
+    {
+      text: 'Defeat Dark Link for the Longshot, then use it to reach the Boss Key and the boss route from the highest water level.',
+      details: [
+        'High water level: in the main hall, unlock the west door on the second floor. Stand on the water spout inside, shoot the crystal switch with your bow, and ride the spout up through the opening in the ceiling. Clear the Tektites, go through the door above, and play Zelda’s Lullaby at the third plaque. The temple fills to the top.',
+        'While the water is high, go into the east passage on the top floor and pull the large block toward you until it stops. This opens a key route you use later.',
+        'Take the west door at high water. Clear the Keese, drop onto the lower platforms, and Hookshot your way up the platforms as they sink to reach the door at the top.',
+        'Dragon statue room: shoot the Tektites, then hit the central crystal switch to raise the water and lift the dragon heads. Hookshot from head to head and to the wall target, and ride the last head up to the exit. In the next room, shoot the Like Like across the spikes and Hookshot the ceiling target to get past.',
+        'Dark Link: you enter a misty room with a single tree on a small island and water underfoot. Walk to the locked door on the far side, then turn back toward the tree; Dark Link appears next to it. He copies your moves and blocks sword swings. The Megaton Hammer or Din’s Fire hits him reliably. Get close and use them rather than trading sword slashes.',
+        'When he falls, the room clears. Go through the north door and open the chest for the Longshot, a Hookshot with double the reach.',
+        'Small key 5: behind the Longshot chest, play the Song of Time at the plaque to open the floor. Swim down the river without the boots and steer around the whirlpools. If one catches you, you start over. At the end, Longshot to the far target, shoot the eye switch on the far wall with your bow, and Longshot to the chest behind the gate before it closes.',
+        'Small key 6: lower the water fully again at the east plaque, then go into the central tower and raise it to the middle level. Outside, shoot the eye switch under the east middle-level gate and Longshot through. Push the block you pulled earlier as far as it goes, turn right, and open the chest.',
+        'Boss Key: at the lowest water level, take the northern passage on the bottom floor. Longshot across the spikes, unlock the door, then swim past whirlpools and rolling boulders to the far side. In the next room, bomb the far wall and push the block until it stops, then bomb the short wall on the other side, pull the block out, and push it off its ledge to raise the water. Cross the three water spouts after the floor switch, put on the boots before the boulder channel, wait for a boulder to pass, and turn right underwater. Beat the Shell Blade, surface, unlock the last door, and open the big chest.',
+        'Head back to the main hall and raise the water to the highest level again at the west third-floor plaque.',
+      ],
+    },
+    {
+      text: 'Pull Morpha’s core out of the water with the Longshot and hit it with your sword.',
+      details: [
+        'Boss route: from the upper part of the central tower at high water, Longshot to the north dragon head. Through the next door, time your run past the blade traps and climb the slippery slope by heading mostly straight up. Unlock the boss door at the top with the Boss Key.',
+        'Morpha is a living pool of water with a red core (nucleus) that moves inside it. Step onto a platform to start the fight, then stay on the solid ground around the outer edge.',
+        'It throws water tentacles out of the pool that grab you and slam you, so keep your distance. When the core rises into a tentacle, Longshot it out of the water and slash it with your sword. Pulling it toward a corner helps, since it can’t get back to the pool as fast.',
+        'Later it makes more tentacles at once. Keep doing the same thing and don’t let yourself get trapped between two.',
+        'Collect the Heart Container and step into the blue light. You get the Water Medallion, and Lake Hylia fills back up.',
+      ],
+    },
   ],
   lens: [
     { text: 'As an adult, talk to the music box man in the Kakariko windmill to learn the Song of Storms.', at: both('kakariko-village', 0.78, 0.5) },
@@ -433,12 +531,63 @@ export const detailedSteps: Readonly<Record<string, readonly DetailedStep[]>> = 
     { text: 'Stand on the Triforce mark, play Zelda’s Lullaby, and pay the Great Fairy 25 rupees for the magic meter and Din’s Fire.' },
   ],
   shadow: [
-    { text: 'Visit Kakariko as an adult. Sheik teaches you the Nocturne of Shadow.', at: both('kakariko-village', 0.5, 0.5) },
-    { text: 'Play the Nocturne of Shadow to warp to the ledge behind the Graveyard.', at: { zone: 'graveyard', at: { adulto: { x: 0.9, y: 0.5 } } } },
-    { text: 'Cast Din’s Fire to light every torch at the entrance at once.', at: { zone: 'graveyard', at: { adulto: { x: 0.93, y: 0.5 } } } },
-    { text: 'Use the Lens of Truth to tell real walls and floors from fake ones. Defeat Dead Hand for the Hover Boots.' },
-    { text: 'Cross the gaps with the Hover Boots and work down through the lower rooms.' },
-    { text: 'Play Zelda’s Lullaby on the ferry and jump off before it sinks. Stun both of Bongo Bongo’s hands with arrows, then use the Lens to shoot its eye.' },
+    {
+      text: 'Visit Kakariko as an adult. Sheik teaches you the Nocturne of Shadow.', at: both('kakariko-village', 0.5, 0.5),
+      details: [
+        'Go to Kakariko Village as an adult once you have finished the Water Temple. Sheik meets you there and teaches you the Nocturne of Shadow.',
+        'Before you go in, have Din’s Fire, the Lens of Truth, the Longshot, bombs and your bow. The Hover Boots come from inside the temple, and the Iron Boots help in one room.',
+      ],
+    },
+    {
+      text: 'Play the Nocturne of Shadow to warp to the ledge behind the Graveyard.', at: { zone: 'graveyard', at: { adulto: { x: 0.9, y: 0.5 } } },
+      details: [
+        'Play the Nocturne of Shadow. It drops you on a high ledge at the back of the Graveyard, above the gravestones.',
+        'Walk down the stairs from the warp to a round area ringed by unlit torches. That is the temple entrance.',
+      ],
+    },
+    {
+      text: 'Cast Din’s Fire to light every torch at the entrance at once.', at: { zone: 'graveyard', at: { adulto: { x: 0.93, y: 0.5 } } },
+      details: [
+        'Stand in the middle of the ring of torches and cast Din’s Fire. The blast lights every torch at once and the entrance opens.',
+        'If the torches go out before they all catch, move to the exact centre and cast it again.',
+      ],
+    },
+    {
+      text: 'Use the Lens of Truth to tell real walls and floors from fake ones. Defeat Dead Hand for the Hover Boots.',
+      details: [
+        'Inside, Hookshot or Longshot the target across the first pit. From here on, keep the Lens of Truth handy: many walls are fake, and some floors and platforms are invisible.',
+        'Go through the fake wall into the room with the bird statue. With the Lens on, look at the pillars around it: only one of them shows a skull. Remember which one.',
+        'Find the way to the room with the talking skull wall, then go through the fake wall on the right. Beat the ReDead (freeze-scream zombie, don’t stand next to it) and the Keese, and the Dungeon Map chest appears.',
+        'Follow the fake walls and turns further in to Dead Hand’s room. Pale hands sprout from the floor. Let one grab you, mash to break free, and Dead Hand comes over and lowers its head. Hit the head several times, and back off when it burrows. Repeat until it dies and the Hover Boots chest appears.',
+        'Back in the bird statue room, push the block under the statue to turn the bird until its beak points at the pillar that showed a skull. The way across the big gap opens. If you pick the wrong one, the floor drops you back near the entrance.',
+      ],
+    },
+    {
+      text: 'Cross the gaps with the Hover Boots and work down through the lower rooms.',
+      details: [
+        'Put on the Hover Boots, line up with the ledge across the big gap, and run straight across. They let you hover for a moment, so don’t stop. Switch back to normal boots after, since they slide on solid ground.',
+        'Spinning blade room: collect the silver rupees while dodging the blade. A chest with a small key appears. Watch for an invisible hole in the floor at the end of the side hallway.',
+        'Compass: in the branch opposite, two Gibdos (mummies) wait. Play the Sun’s Song to freeze them, then beat them for the chest.',
+        'Bomb the Beamos (spinning eye turret), then bomb the cracked wall to its right and unlock the door.',
+        'Guillotine corridor: wait for each blade to rise before you cross. In the big cavern, watch for a Wallmaster’s shadow on the floor. Ride the rising platform at its lowest point to the far ledge, bomb the Beamos there, and collect its silver rupees to open the gate.',
+        'Falling spike room: use the Lens to find the block behind a fake wall. Pull it out and push it under each spike slab in turn as cover, climb up and press the switch. The chest has a key.',
+        'Next, near the guillotines, use the Lens to find invisible platforms. In the side room with Keese and a giant skull, toss a Bomb Flower into the skull to free a key.',
+        'Fan corridor: wear the Iron Boots to walk against the fans, and Longshot to the wooden beam. Block the eye’s fire with your shield. At the final fan, switch to the Hover Boots when it pauses and run through the door.',
+        'Beat the Gibdos and dodge the flying jars. Bomb the pile of skulls near the entrance and use the Lens to find an invisible chest with another key.',
+      ],
+    },
+    {
+      text: 'Play Zelda’s Lullaby on the ferry and jump off before it sinks. Stun both of Bongo Bongo’s hands with arrows, then use the Lens to shoot its eye.',
+      details: [
+        'Ship room: pull the block on the left onto the middle track and slide it under the ladder, then climb onto the ship’s deck.',
+        'Stand on the Triforce mark on the deck and play Zelda’s Lullaby. The ship sails across the dark river and starts to sink. Beat or avoid the two Stalfos, and jump to the far ledge as the ship reaches it.',
+        'Boss Key: through the right door is a maze of invisible walls; keep the Lens on and watch for Floormasters (hands that split into small hands). Work round to the north door, burn the spiked walls with Din’s Fire, beat the ReDeads, and open the big chest. The invisible Floormaster in the south room guards one more small key.',
+        'Back at the ship landing, stand between the two pots and shoot the Bomb Flower beside the statue across the pit. The statue falls over to make a bridge. Cross it and unlock the door.',
+        'Last room: with the Hover Boots and the Lens, cross the invisible platforms to the boss door. Unlock it and drop into the arena.',
+        'Bongo Bongo plays the floor like a drum with two giant hands. Shoot each hand with an arrow to stun it; once both are stunned, put the Lens on to see its body and shoot the single eye. Then run in and slash it.',
+        'Its drumming bounces you around. The Hover Boots stop the bouncing, but take them off before you run in to slash. Collect the Heart Container and step into the light for the Shadow Medallion.',
+      ],
+    },
   ],
   fortress: [
     { text: 'Cross Gerudo Valley to the broken bridge. Use the Longshot on the tree across it, or jump it with Epona.', at: { zone: 'gerudo-valley', at: { x: 0.5, y: 0.55 } } },
@@ -454,25 +603,120 @@ export const detailedSteps: Readonly<Record<string, readonly DetailedStep[]>> = 
     { text: 'Talk to Nabooru inside, then crawl into the child route. Work through the sun switches and defeat the Iron Knuckle to reach the Silver Gauntlets chest.', at: { zone: 'desert-colossus', at: { x: 0.17, y: 0.48 } } },
   ],
   spirit: [
-    { text: 'Warp to Desert Colossus as an adult and enter the Spirit Temple.', at: { zone: 'desert-colossus', at: { x: 0.17, y: 0.48 } } },
-    { text: 'Use the Silver Gauntlets to push the large block at the entrance, then work through the adult rooms.' },
-    { text: 'Defeat the Iron Knuckle to reach the Mirror Shield.' },
-    { text: 'Reflect sunlight with the Mirror Shield onto the sun switches to open the way up.' },
-    { text: 'In the boss room, bounce one witch’s beam into the other. When they merge, take three hits of the same element on the shield, then release it and strike.' },
+    {
+      text: 'Warp to Desert Colossus as an adult and enter the Spirit Temple.', at: { zone: 'desert-colossus', at: { x: 0.17, y: 0.48 } },
+      details: [
+        'This is the adult half. You need the Silver Gauntlets from the child half first (the Silver Gauntlets quest).',
+        'Bring the Longshot, Hover Boots, Megaton Hammer, Din’s Fire, the Lens of Truth, bombs and your bow.',
+        'As an adult, play the Requiem of Spirit to warp to the Desert Colossus, then walk into the Spirit Temple, the huge statue carved into the cliff.',
+      ],
+    },
+    {
+      text: 'Use the Silver Gauntlets to push the large block at the entrance, then work through the adult rooms.',
+      details: [
+        'Climb the entrance stairs, turn right, and push the large silver block into the gap.',
+        'In the next room, bomb the Beamos and Longshot the crystal switch on the ceiling.',
+        'Left door: beat the Wolfos and play Zelda’s Lullaby on the Triforce mark. A chest appears up high; Longshot to it for the Compass. This room is a dead end.',
+        'Right door: rolling boulders. Collect five silver rupees, using the Hover Boots for the ones in the air. The chest has a small key. Watch for the Like Like, which can eat your shield or tunic.',
+        'Unlock the middle door and climb up. In the mirror room, use the Lens to find and beat the invisible Floormaster first. Turn the mirror until the light hits the correct sun on the wall. One sun is a trap that calls in a Wallmaster, so if enemies drop in, turn the mirror away from it.',
+        'Big statue hall: from the upper floor, hover onto the statue’s left hand with the Hover Boots and play Zelda’s Lullaby. Chests open on both hands. Longshot to the right hand’s chest for a small key.',
+        'Unlock the upper door. Bomb the Beamos and burn the Anubis enemies with Din’s Fire.',
+        'Armos room: four Armos statues stand around a blue floor switch. Wake one and lure it onto the switch so it holds the door open, then go through while it stands there.',
+      ],
+    },
+    {
+      text: 'Defeat the Iron Knuckle to reach the Mirror Shield.',
+      details: [
+        'Climb the stairs to the Iron Knuckle, a giant armoured knight with a huge axe.',
+        'Keep just outside its reach. Each swing takes a long time and leaves it open, so hit it right after it swings, then back off. When its armour breaks it gets faster, so give it more room.',
+        'Go out behind its throne onto the statue’s outdoor hand. The chest there holds the Mirror Shield.',
+      ],
+    },
+    {
+      text: 'Reflect sunlight with the Mirror Shield onto the sun switches to open the way up.',
+      details: [
+        'Back in the Armos room, stand in the beam of sunlight, hold up the Mirror Shield, and aim the reflected light at the sun carving next to the door. Turning off Z-targeting makes aiming easier. The door opens to a small key.',
+        'Boss Key: through the next door, bomb the Beamos and ride the moving wall up with the Longshot, then play Zelda’s Lullaby on the Triforce mark at the top of the stairs.',
+        'In the fire room, smash the fake door in the corner with the Megaton Hammer, shoot the hidden eye switch, Longshot to the platform, and step on its switch. The flames around the big chest go out, and it holds the Boss Key.',
+        'Mirror rooms: hit the crystal switch behind the bars with a spin attack, bomb the cracked wall, and turn both mirrors so the light carries on into the next room.',
+        'In the room with the giant statue face, reflect sunlight onto the sun on the wall to move the platform toward the statue. Then hold the light on the statue’s face for a few seconds until it crumbles. Longshot through the opening.',
+        'Unlock the boss door, beat the last Iron Knuckle the same way as before, and go behind its throne to reach the arena.',
+      ],
+    },
+    {
+      text: 'In the boss room, bounce one witch’s beam into the other. When they merge, take three hits of the same element on the shield, then release it and strike.',
+      details: [
+        'Twinrova starts as two witches: Koume shoots fire, Kotake shoots ice. Hold up the Mirror Shield to catch one witch’s blast and send it back into the other witch. Fire hurts the ice witch and ice hurts the fire witch.',
+        'After a few hits they merge into one. Now catch three blasts of the same element in a row with the shield, then point the shield at her to fire them back. Dodge any blast of the other element while you charge, or the charge resets.',
+        'When she falls to the floor stunned, run over and slash her. Repeat until she is beaten.',
+        'Collect the Heart Container and step into the light for the Spirit Medallion.',
+      ],
+    },
   ],
   'light-arrows': [
     { text: 'Go to the Temple of Time as an adult and talk to Zelda for the Light Arrows.', at: { zone: 'hyrule-castle-town', at: { adulto: { x: 0.8, y: 0.24 } } } },
     { text: 'Walk up to Ganon’s Castle. The sages build a bridge over the lava.', at: { zone: 'hyrule-castle', at: { adulto: { x: 0.5, y: 0.1 } } } },
   ],
   castle: [
-    { text: 'Cross the bridge into Ganon’s Castle.', at: { zone: 'hyrule-castle', at: { adulto: { x: 0.5, y: 0.1 } } } },
-    { text: 'Enter each trial door around the barrier. In the Shadow trial, pick up the Golden Gauntlets.' },
-    { text: 'Shoot the energy core at the end of each trial with a Light Arrow.' },
-    { text: 'Once the barrier falls, fight up the tower to Ganondorf.' },
+    {
+      text: 'Cross the bridge into Ganon’s Castle.', at: { zone: 'hyrule-castle', at: { adulto: { x: 0.5, y: 0.1 } } },
+      details: [
+        'You need all six medallions. Go to where Hyrule Castle stood as an adult. The Sages build a bridge of light, and you cross it into Ganon’s Castle.',
+        'Bring everything: Fire Arrows, Light Arrows, Din’s Fire, the Lens of Truth, the Longshot, both boots, the Goron Tunic, the Mirror Shield, the Megaton Hammer, bombs, Bombchus, and an empty bottle for Blue Fire.',
+        'Inside, the great hall has a tower in the middle sealed by a barrier, and six trial doors around it. Pots in the hall refill your supplies between trials.',
+      ],
+    },
+    {
+      text: 'Enter each trial door around the barrier. In the Shadow trial, pick up the Golden Gauntlets.',
+      details: [
+        'Do the Shadow trial first: it gives the Golden Gauntlets, which you need for the Fire and Light trials. Light the brazier with a Fire Arrow to make a platform, use the Lens for the hidden path, and hit the rusted floor switch with the Megaton Hammer. The gauntlets are in the big chest.',
+        'Fire trial: wear the Goron Tunic and the Hover Boots. Collect five silver rupees over the lava, lift the big pillar with the Golden Gauntlets to reach the hidden one, then Longshot to the far door.',
+        'Light trial: lift the pillar blocking the door. Use the Lens to find the invisible enemies for a key, then play Zelda’s Lullaby on the Triforce mark for a second key. Collect five silver rupees within one minute while dodging boulders.',
+        'Spirit trial: collect the silver rupees past the blades. Send a Bombchu through the bars to hit the crystal switch, burn the cobweb on the ceiling with a Fire Arrow, then aim sunlight from the Mirror Shield at the correct sun carving. The wrong one brings in enemies.',
+        'Forest trial: light the braziers with Din’s Fire and a Fire Arrow for the high one. Collect five silver rupees among the strong fan winds, using the Song of Time for a block and the Hover Boots for gaps.',
+        'Water trial: beat the Freezards, scoop up Blue Fire in a bottle, and melt the red ice. Push the ice blocks into place within the time limit, then hit the switch to open the way to the end.',
+      ],
+    },
+    {
+      text: 'Shoot the energy core at the end of each trial with a Light Arrow.',
+      details: [
+        'At the back of each trial there is a glowing orb. Shoot it with a Light Arrow. A Sage appears, that barrier fades, and you are sent back to the great hall.',
+        'When all six orbs are gone the barrier around the central tower disappears. Refill your magic and arrows from the hall’s pots before you go up.',
+      ],
+    },
+    {
+      text: 'Once the barrier falls, fight up the tower to Ganondorf.',
+      details: [
+        'Climb the stairs to the tower. Fire Keese line the way; you can run past them.',
+        'First room: two Dinolfos. Second room: two Stalfos; when they jump at you they leave themselves open. The chest that appears after both fall holds the Boss Key.',
+        'Third room: two Iron Knuckles. Pull one toward you and fight it alone, hitting it right after each axe swing.',
+        'Unlock the big door with the Boss Key and climb the long staircase to Ganondorf. Save before you go through the top door, and keep the pots nearby for the fight.',
+      ],
+    },
   ],
   ganon: [
-    { text: 'Hit Ganondorf’s magic back at him with your sword. Shoot him with a Light Arrow while he is stunned and strike.' },
-    { text: 'Follow Zelda down the collapsing tower.' },
-    { text: 'In the final fight, attack Ganon’s tail. When Zelda calls, pick up the Master Sword and finish him.' },
+    {
+      text: 'Hit Ganondorf’s magic back at him with your sword. Shoot him with a Light Arrow while he is stunned and strike.',
+      details: [
+        'Ganondorf floats above the middle of the room and throws balls of energy. Swing your sword as one reaches you to hit it back. You trade shots until he misses and is stunned, then shoot him with a Light Arrow and run in and slash him.',
+        'Parts of the floor fall away during the fight, so stay near the solid edges of the room. You can Longshot to the walls to get back to safe ground.',
+        'When he charges up a big ball of dark energy, a spin attack or a Light Arrow knocks him down. If you need health, go back down the stairs; he waits until you return.',
+      ],
+    },
+    {
+      text: 'Follow Zelda down the collapsing tower.',
+      details: [
+        'The tower starts to collapse. You have three minutes to get out. Follow Zelda down; she opens the barred doors for you.',
+        'Partway down, fire traps Zelda and two Stalfos appear. Beat them to free her, then keep going down and out across the bridge.',
+      ],
+    },
+    {
+      text: 'In the final fight, attack Ganon’s tail. When Zelda calls, pick up the Master Sword and finish him.',
+      details: [
+        'Outside, Ganon knocks the Master Sword out of your hand at the start. Use Biggoron’s Sword or the Megaton Hammer until you get it back.',
+        'Hitting him from the front does nothing. His tail is the weak spot. Shoot him in the face with a Light Arrow to stun him, or roll between his legs when he pauses, then hit the tail.',
+        'After enough tail hits he falls and Zelda calls to you. Pick up the Master Sword from near her and keep hitting him. When Zelda holds him with her light, strike the last blow.',
+      ],
+    },
   ],
 }
