@@ -463,7 +463,8 @@ const s = styles({
     border: 2,
     borderColor: "#00000000",
     hover: { background: "$hover" },
-    focus: { borderColor: "$focus", background: "$selected" },
+    // A gold fill under the gold current step left it unreadable. The focus shows as a gold border on a light wash.
+    focus: { borderColor: "$focus", background: "$hover" },
   },
   details: { flexDirection: "column", gap: "$space.2" },
   detailHead: { color: "$accent", fontSize: "$text.small", fontWeight: "bold" },
