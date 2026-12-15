@@ -23,11 +23,40 @@ const both = (zone: string, x: number, y: number): ZoneSpot => ({ zone, at: { ni
 
 export const detailedSteps: Readonly<Record<string, readonly DetailedStep[]>> = {
   'equip-link': [
-    { text: 'Walk to the training ground in the bottom-left corner of the village and crawl into the small hole at the back of it.', at: kf(0.25, 0.75) },
-    { text: 'Follow the passage. A boulder rolls along it, so step into a side gap whenever it comes toward you. The Kokiri Sword is in the chest at the far end.' },
-    { text: 'Back in the village, cut grass and lift rocks until you have 40 rupees.' },
-    { text: 'Buy the Deku Shield in the Kokiri Shop. Open the pause menu and equip the sword and the shield.' },
-    { text: 'Talk to Mido, who stands in front of the path to the Great Deku Tree on the east side of the village. He lets you through now.', at: kf(0.62, 0.56) },
+    {
+      text: 'Walk to the training ground in the bottom-left corner of the village and crawl into the small hole at the back of it.', at: kf(0.25, 0.75),
+      details: [
+        'The Forest Training Center is the fenced area in the southwest corner of Kokiri Forest, near the village’s lower edge. At the back of it, between the rocks, is a low hole. Stand in front of it and press A to crawl in.',
+      ],
+    },
+    {
+      text: 'Follow the passage. A boulder rolls along it, so step into a side gap whenever it comes toward you. The Kokiri Sword is in the chest at the far end.',
+      details: [
+        'Inside is a narrow path where a large boulder rolls back and forth. When it heads your way, step into one of the dips in the wall and let it pass.',
+        'Follow the path round, climb the ladder, and jump the gap to the raised platform. Open the chest there for the Kokiri Sword. There is a blue rupee (5) along this route too.',
+      ],
+    },
+    {
+      text: 'Back in the village, cut grass and lift rocks until you have 40 rupees.',
+      details: [
+        'The Deku Shield costs 40 rupees. Good places to find them: the Training Center itself, the chests in Mido’s house, the stepping stones in the pond by the shop, and the grass and rocks around the village.',
+        'There are also rupees hidden behind the back corner of the shop. Blue rupees are worth 5, green ones 1.',
+      ],
+    },
+    {
+      text: 'Buy the Deku Shield in the Kokiri Shop. Open the pause menu and equip the sword and the shield.',
+      details: [
+        'The Kokiri Shop is the building beside the pond on the east side of the village. Talk to the shopkeeper and buy the Deku Shield.',
+        'Owning them is not enough. Open the pause menu, go to the equipment screen, and select both the Kokiri Sword and the Deku Shield so Link is holding them.',
+      ],
+    },
+    {
+      text: 'Talk to Mido, who stands in front of the path to the Great Deku Tree on the east side of the village. He lets you through now.', at: kf(0.62, 0.56),
+      details: [
+        'Mido stands in the passage on the east side of the village that leads to the Great Deku Tree. With the sword and shield equipped, talk to him and he steps aside.',
+        'On the path beyond, beat the Deku Babas (snapping plants). They drop Deku Sticks; carry two or three into the Deku Tree for lighting torches.',
+      ],
+    },
   ],
   'deku-tree': [
     {
@@ -93,27 +122,125 @@ export const detailedSteps: Readonly<Record<string, readonly DetailedStep[]>> = 
     },
   ],
   zelda: [
-    { text: 'Leave the village through the tunnel on its west side. Saria gives you the Fairy Ocarina on the bridge.', at: kf(0.056, 0.329) },
-    { text: 'Cross Hyrule Field to the drawbridge at the north. It is raised at night, so arrive during the day.', at: { zone: 'hyrule-field', at: { x: 0.58, y: 0.09 } } },
-    { text: 'Cross the market square and take the road on its north side up to the castle.', at: { zone: 'hyrule-castle-town', at: { nino: { x: 0.495, y: 0.138 } } } },
-    { text: 'Talk to Malon by the castle road to get the Weird Egg. Keep walking and it hatches into a Cucco.', at: { zone: 'hyrule-castle', at: { nino: { x: 0.56, y: 0.66 } } } },
-    { text: 'Climb the vines beside the gate to get past the guard. Talon sleeps by the crates near the castle wall. Use the Cucco on him to wake him.', at: { zone: 'hyrule-castle', at: { nino: { x: 0.17, y: 0.44 } } } },
-    { text: 'Push the crates into the moat to make a step, climb up, and crawl through the drain in the castle wall.' },
-    { text: 'Sneak through the courtyard and stay out of the guards’ sight lines. If one spots you, you are sent back out.' },
-    { text: 'Talk to Zelda at the window at the far end. On your way out, Impa teaches you Zelda’s Lullaby.', at: { zone: 'hyrule-castle', at: { nino: { x: 0.33, y: 0.12 } } } },
+    {
+      text: 'Leave the village through the tunnel on its west side. Saria gives you the Fairy Ocarina on the bridge.', at: kf(0.056, 0.329),
+      details: [
+        'After the Great Deku Tree, head for the village exit on the west side, a tunnel through the hollow log that leads to a wooden bridge.',
+        'Saria is waiting on the bridge. She gives you the Fairy Ocarina before you cross into Hyrule Field.',
+      ],
+    },
+    {
+      text: 'Cross Hyrule Field to the drawbridge at the north. It is raised at night, so arrive during the day.', at: { zone: 'hyrule-field', at: { x: 0.58, y: 0.09 } },
+      details: [
+        'Hyrule Castle Town is to the north of Hyrule Field, behind a moat and a drawbridge. The drawbridge is raised at night, so if you arrive after dark, wait by the gate until morning.',
+      ],
+    },
+    {
+      text: 'Cross the market square and take the road on its north side up to the castle.', at: { zone: 'hyrule-castle-town', at: { nino: { x: 0.495, y: 0.138 } } },
+      details: [
+        'Cross the market square and leave by the road on its north side. It winds up toward Hyrule Castle.',
+      ],
+    },
+    {
+      text: 'Talk to Malon by the castle road to get the Weird Egg. It hatches into a Cucco once a night has passed.', at: { zone: 'hyrule-castle', at: { nino: { x: 0.56, y: 0.66 } } },
+      details: [
+        'Malon, the farm girl, waits beside the vines near the castle gate. Talk to her and she gives you the Weird Egg.',
+        'The egg hatches into a Cucco (chicken) once a night has passed. Keep it in your items; you need it to wake her father.',
+      ],
+    },
+    {
+      text: 'Climb the vines beside the gate to get past the guard. Talon sleeps by the crates near the castle wall. Use the Cucco on him to wake him.', at: { zone: 'hyrule-castle', at: { nino: { x: 0.17, y: 0.44 } } },
+      details: [
+        'Climb the vines beside where Malon stood and follow the high ledge to the gate arch, then drop down past the guard on the other side. Stay on the grassy slope to the left, away from the guard at its edge.',
+        'Cross the upper grass, climb the brick wall at the far side, and drop down by the moat. Follow the water to the shallow corner.',
+        'Talon, Malon’s father, is asleep against some milk crates along that wall. Talking won’t wake him. Use the hatched Cucco on him and he runs off home.',
+      ],
+    },
+    {
+      text: 'Push the crates into the moat to make a step, climb up, and crawl through the drain in the castle wall.',
+      details: [
+        'Push the first crate into the gap at the edge of the moat, then push the second one onto it. Climb the stack and jump into the small drain opening in the castle wall.',
+      ],
+    },
+    {
+      text: 'Sneak through the courtyard and stay out of the guards’ sight lines. If one spots you, you are sent back out.',
+      details: [
+        'You come out in the castle courtyard. The guards walk set routes; wait behind hedges and fountains until a guard turns away, then move to the next cover. Stay on the side opposite the nearest guard.',
+        'Take the upper plank route past the rupees. In the last hedge section, circle the central bush in the same direction as the guards. If one spots you, you are thrown out at the gate and have to come back in.',
+      ],
+    },
+    {
+      text: 'Talk to Zelda at the window at the far end. On your way out, Impa teaches you Zelda’s Lullaby.', at: { zone: 'hyrule-castle', at: { nino: { x: 0.33, y: 0.12 } } },
+      details: [
+        'Go through the last arch into the small inner garden. Zelda is at the window at the far end. Talk to her and she gives you Zelda’s Letter.',
+        'As you leave, Impa teaches you Zelda’s Lullaby and walks you out. You need the Lullaby for many doors and Triforce marks from here on, and the letter opens the gate up to Death Mountain.',
+      ],
+    },
   ],
   saria: [
-    { text: 'From Kokiri Forest, take the tunnel at the top of the village into the Lost Woods.', at: kf(0.397, 0.1) },
-    { text: 'From the Kokiri entrance, turn right, left, right, left, straight, left, right. If you get lost, pick the tunnel where the music is loudest.', at: { zone: 'lost-woods', at: { x: 0.447, y: 0.604 } } },
-    { text: 'Leave by the exit at the top of the Lost Woods map to reach the Sacred Forest Meadow.', at: { zone: 'lost-woods', at: { x: 0.6, y: 0.047 } } },
-    { text: 'Defeat the Wolfos at the meadow entrance to open the gate, then work through the hedge maze.', at: { zone: 'sacred-forest-meadow', at: { x: 0.472, y: 0.9 } } },
-    { text: 'Climb the stairs at the far end and talk to Saria on the stump. Play back the song she teaches you.', at: { zone: 'sacred-forest-meadow', at: { x: 0.47, y: 0.08 } } },
+    {
+      text: 'From Kokiri Forest, take the tunnel at the top of the village into the Lost Woods.', at: kf(0.397, 0.1),
+      details: [
+        'In Kokiri Forest, climb the ledge behind Mido’s house and use the vines to reach the upper slope. The hollow log there is the way into the Lost Woods.',
+      ],
+    },
+    {
+      text: 'From the Kokiri entrance, turn right, left, right, left, straight, left, right. If you get lost, pick the tunnel where the music is loudest.', at: { zone: 'lost-woods', at: { x: 0.447, y: 0.604 } },
+      details: [
+        'From the first clearing, the turns are: right, left, right, left, straight, left, right. Count each clearing you enter as one turn.',
+        'If you take a wrong exit, you end up back at the entrance or in Kokiri Forest; start the count again. The music gets louder near the correct exit, which helps if you lose count.',
+      ],
+    },
+    {
+      text: 'Leave by the exit at the top of the Lost Woods map to reach the Sacred Forest Meadow.', at: { zone: 'lost-woods', at: { x: 0.6, y: 0.047 } },
+      details: [
+        'The last exit takes you to the Sacred Forest Meadow (also called the Sacred Grove in some guides).',
+      ],
+    },
+    {
+      text: 'Defeat the Wolfos at the meadow entrance to open the gate, then work through the hedge maze.', at: { zone: 'sacred-forest-meadow', at: { x: 0.472, y: 0.9 } },
+      details: [
+        'A Wolfos blocks the gate at the meadow entrance. Hold up your shield, wait for its claw swipe to miss, then hit it. Beating it lowers the bars.',
+        'Past the bars, take the right-hand hedge passage. Deku Scrubs pop up and spit nuts: hold your shield toward them to bounce the nuts back, then finish them with your sword.',
+        'Follow the patch of grass across the wall, go on to the water, swim to the far ledge, and turn toward the stairs. Two more Scrubs guard the climb.',
+      ],
+    },
+    {
+      text: 'Climb the stairs at the far end and talk to Saria on the stump. Play back the song she teaches you.', at: { zone: 'sacred-forest-meadow', at: { x: 0.47, y: 0.08 } },
+      details: [
+        'Saria sits on a tree stump at the top of the stairs. Talk to her, then play back the notes she plays. You learn Saria’s Song, which you need for Darunia in Goron City.',
+      ],
+    },
   ],
   bracelet: [
-    { text: 'In Kakariko Village, show Zelda’s Letter to the guard at the gate at the top of the village.', at: both('kakariko-village', 0.566, 0.059) },
-    { text: 'Climb Death Mountain Trail and enter Goron City by the opening on the upper part of the trail.', at: { zone: 'death-mountain-trail', at: { x: 0.471, y: 0.309 } } },
-    { text: 'Go down to the lowest floor. Stand on the rug in front of Darunia’s big door and play Zelda’s Lullaby.', at: { zone: 'goron-city', at: { x: 0.54, y: 0.2 } } },
-    { text: 'Inside, play Saria’s Song for Darunia. He dances and gives you Goron’s Bracelet.', at: { zone: 'goron-city', at: { x: 0.54, y: 0.2 } } },
+    {
+      text: 'In Kakariko Village, show Zelda’s Letter to the guard at the gate at the top of the village.', at: both('kakariko-village', 0.566, 0.059),
+      details: [
+        'You need Zelda’s Letter, Zelda’s Lullaby and Saria’s Song before this works.',
+        'The gate is at the top of Kakariko Village, at the foot of Death Mountain. Show the letter to the guard and he opens it for good.',
+      ],
+    },
+    {
+      text: 'Climb Death Mountain Trail and enter Goron City by the opening on the upper part of the trail.', at: { zone: 'death-mountain-trail', at: { x: 0.471, y: 0.309 } },
+      details: [
+        'On Death Mountain Trail, watch for Tektites (jumping spiders, two hits each) and falling rocks.',
+        'About halfway up the trail, turn left into the opening in the mountainside. That is Goron City.',
+      ],
+    },
+    {
+      text: 'Go down to the lowest floor. Stand on the rug in front of Darunia’s big door and play Zelda’s Lullaby.', at: { zone: 'goron-city', at: { x: 0.54, y: 0.2 } },
+      details: [
+        'Goron City is three round floors stacked around a central pit. Go down to the bottom floor.',
+        'Darunia’s door is there, with a Triforce mark on the floor in front of it. Stand on the mark and play Zelda’s Lullaby, and the door opens.',
+      ],
+    },
+    {
+      text: 'Inside, play Saria’s Song for Darunia. He dances and gives you Goron’s Bracelet.', at: { zone: 'goron-city', at: { x: 0.54, y: 0.2 } },
+      details: [
+        'Darunia is in a bad mood. Play Saria’s Song for him; he starts dancing, cheers up, and gives you Goron’s Bracelet.',
+        'The bracelet lets you pick up Bomb Flowers. To open Dodongo’s Cavern, go back down the trail to the ledge above the boulder that blocks its entrance, pick up the Bomb Flower there, and drop it over the railing onto the boulder.',
+      ],
+    },
   ],
   dodongo: [
     {
@@ -183,13 +310,51 @@ export const detailedSteps: Readonly<Record<string, readonly DetailedStep[]>> = 
     },
   ],
   'ruto-letter': [
-    { text: 'Cross Hyrule Field to the river on its east side. Bomb the rocks at the entrance to Zora’s River.', at: { zone: 'hyrule-field', at: { x: 0.944, y: 0.408 } } },
-    { text: 'Follow the river upstream to the waterfall. Stand on the mark and play Zelda’s Lullaby to open Zora’s Domain.', at: { zone: 'zoras-river', at: { x: 0.945, y: 0.283 } } },
-    { text: 'Find the Zora who runs the diving game. Win it by grabbing every rupee before time runs out to earn the Silver Scale.', at: { zone: 'zoras-domain', at: { x: 0.36, y: 0.38 } } },
-    { text: 'Dive into the deep pool at the bottom of the Domain and swim through the tunnel. It comes out in Lake Hylia.', at: { zone: 'zoras-domain', at: { x: 0.12, y: 0.78 } } },
-    { text: 'The bottle with Ruto’s letter lies on the lake bed near the tunnel. Dive down to pick it up.', at: { zone: 'lake-hylia', at: { x: 0.65, y: 0.34 } } },
-    { text: 'Swim back through the tunnel and show the letter to King Zora on his throne. He moves aside.', at: { zone: 'zoras-domain', at: { x: 0.74, y: 0.75 } } },
-    { text: 'Catch a fish in the empty bottle before you leave, or buy one at the Zora shop.' },
+    {
+      text: 'Cross Hyrule Field to the river on its east side. Bomb the rocks at the entrance to Zora’s River.', at: { zone: 'hyrule-field', at: { x: 0.944, y: 0.408 } },
+      details: [
+        'You need bombs first (from Dodongo’s Cavern). Zora’s River starts at the east side of Hyrule Field. Bomb the boulders blocking the way in.',
+      ],
+    },
+    {
+      text: 'Follow the river upstream to the waterfall. Stand on the mark and play Zelda’s Lullaby to open Zora’s Domain.', at: { zone: 'zoras-river', at: { x: 0.945, y: 0.283 } },
+      details: [
+        'Follow the river upstream to the waterfall at the far end. Stand on the marked platform facing the falls and play Zelda’s Lullaby. The water parts; jump through the gap into Zora’s Domain.',
+      ],
+    },
+    {
+      text: 'Find the Zora who runs the diving game at the top of the waterfall. Win it by collecting all five scales before time runs out to earn the Silver Scale.', at: { zone: 'zoras-domain', at: { x: 0.36, y: 0.38 } },
+      details: [
+        'Bring about 10 rupees. Take the passage to the left of King Zora’s throne up to the top of the waterfall. The Zora there runs the diving game.',
+        'Pay and dive. Collect all five scales on the bottom before the timer runs out. Swim right over each one before you dive, because extra dives waste time.',
+        'Talk to the Zora again afterwards to collect the Silver Scale. It lets you dive much deeper.',
+      ],
+    },
+    {
+      text: 'Dive into the deep pool at the bottom of the Domain and swim through the tunnel. It comes out in Lake Hylia.', at: { zone: 'zoras-domain', at: { x: 0.12, y: 0.78 } },
+      details: [
+        'Go to the lowest pool in Zora’s Domain. Dive down into the underwater tunnel on the side opposite the waterfall and swim through. It comes out in Lake Hylia.',
+      ],
+    },
+    {
+      text: 'The bottle with Ruto’s letter lies on the lake bed near the tunnel. Dive down to pick it up.', at: { zone: 'lake-hylia', at: { x: 0.65, y: 0.34 } },
+      details: [
+        'A bottle lies on the lake bed near where the tunnel comes out. Dive down and pick it up. It holds Princess Ruto’s letter.',
+      ],
+    },
+    {
+      text: 'Swim back through the tunnel and show the letter to King Zora on his throne. He moves aside.', at: { zone: 'zoras-domain', at: { x: 0.74, y: 0.75 } },
+      details: [
+        'Swim back through the tunnel, climb to King Zora, and show him the letter. He slides aside, opening the path behind his throne to Zora’s Fountain. You keep the bottle.',
+      ],
+    },
+    {
+      text: 'Catch a fish in the empty bottle before you leave, or buy one at the Zora shop.',
+      details: [
+        'Scoop up a fish with the empty bottle from the shallow water at the bottom of Zora’s Domain, or buy one at the Zora shop.',
+        'At Zora’s Fountain, stand right in front of Lord Jabu-Jabu, the giant fish, and let the fish out of the bottle. He swallows you and the dungeon begins.',
+      ],
+    },
   ],
   jabu: [
     {
@@ -253,15 +418,55 @@ export const detailedSteps: Readonly<Record<string, readonly DetailedStep[]>> = 
     },
   ],
   'master-sword': [
-    { text: 'Go to the drawbridge in Hyrule Field. After Zelda rides past, dive into the moat for the Ocarina of Time and learn the Song of Time.', at: { zone: 'hyrule-field', at: { x: 0.58, y: 0.09 } } },
-    { text: 'Walk into Castle Town and take the road on the right of the square to the Temple of Time.', at: both('hyrule-castle-town', 0.8, 0.28) },
-    { text: 'Play the Song of Time at the altar, go through the Door of Time, and pull the Master Sword.', at: both('hyrule-castle-town', 0.8, 0.24) },
+    {
+      text: 'Go to the drawbridge in Hyrule Field. After Zelda rides past, dive into the moat for the Ocarina of Time and learn the Song of Time.', at: { zone: 'hyrule-field', at: { x: 0.58, y: 0.09 } },
+      details: [
+        'Once you have all three Spiritual Stones (Deku Tree, Dodongo’s Cavern and Jabu-Jabu), go to the drawbridge into Castle Town. Zelda rides past with Impa and throws something into the moat.',
+        'Dive into the moat where it landed to get the Ocarina of Time. You learn the Song of Time in the scene that follows.',
+      ],
+    },
+    {
+      text: 'Walk into Castle Town and take the road on the right of the square to the Temple of Time.', at: both('hyrule-castle-town', 0.8, 0.28),
+      details: [
+        'In Castle Town, cross the market square and take the road on the right (northeast). It leads to the Temple of Time.',
+      ],
+    },
+    {
+      text: 'Play the Song of Time at the altar, go through the Door of Time, and pull the Master Sword.', at: both('hyrule-castle-town', 0.8, 0.24),
+      details: [
+        'Walk up to the altar at the back. With the three Spiritual Stones, play the Song of Time and the Door of Time behind the altar opens.',
+        'Walk through and pull the Master Sword from its pedestal. You wake up as an adult. Putting the sword back in the pedestal later turns you into a child again.',
+      ],
+    },
   ],
   hookshot: [
-    { text: 'From Kakariko Village, take the path on the east side to the Graveyard.', at: both('kakariko-village', 0.945, 0.65) },
-    { text: 'Go to Dampé’s grave, stand behind it, and pull it back. Drop into the hole.', at: both('graveyard', 0.395, 0.6) },
-    { text: 'Race Dampé’s ghost through the tunnels and keep close to him. Reach the end with him to get the Hookshot.' },
-    { text: 'Play the Song of Time in front of the blue block to clear it and climb out into the windmill.' },
+    {
+      text: 'From Kakariko Village, take the path on the east side to the Graveyard.', at: both('kakariko-village', 0.945, 0.65),
+      details: [
+        'As an adult, take the path on the east side of Kakariko Village to the Graveyard.',
+      ],
+    },
+    {
+      text: 'Go to Dampé’s grave, stand behind it, and pull it back. Drop into the hole.', at: both('graveyard', 0.395, 0.6),
+      details: [
+        'Dampé’s grave is on the left-hand side of the Graveyard, the one with flowers in front of it. Stand behind it, grab it, and pull it back. Drop into the hole underneath.',
+      ],
+    },
+    {
+      text: 'Race Dampé’s ghost through the tunnels and keep close to him. Reach the end with him to get the Hookshot.',
+      details: [
+        'Dampé’s ghost starts racing as soon as you get near. Stay right behind him; he drops fire as he goes, so step around the flames rather than running through them.',
+        'Follow his exact turns at each bend and go through the doors quickly. Side corridors full of rupees are not part of the race, so turn back if you end up in one.',
+        'Reach the last room with him, talk to him, and open the chest to take the Hookshot.',
+      ],
+    },
+    {
+      text: 'Play the Song of Time in front of the blue block to clear it and climb out into the windmill.',
+      details: [
+        'Past the chest there is a blue block. Play the Song of Time next to it and it disappears.',
+        'Climb the stairs behind it. You come out on a high ledge inside the Kakariko windmill. A Piece of Heart sits nearby across the turning platform, if you want it before you drop down.',
+      ],
+    },
   ],
   forest: [
     {
@@ -519,16 +724,61 @@ export const detailedSteps: Readonly<Record<string, readonly DetailedStep[]>> = 
     },
   ],
   lens: [
-    { text: 'As an adult, talk to the music box man in the Kakariko windmill to learn the Song of Storms.', at: both('kakariko-village', 0.78, 0.5) },
-    { text: 'Return the Master Sword in the Temple of Time to become a child again.', at: both('hyrule-castle-town', 0.8, 0.24) },
-    { text: 'As a child, play the Song of Storms in the windmill to drain the well.', at: both('kakariko-village', 0.78, 0.5) },
-    { text: 'Climb down into the well and follow the water channel to the Triforce mark. Play Zelda’s Lullaby.', at: { zone: 'kakariko-village', at: { nino: { x: 0.635, y: 0.51 } } } },
-    { text: 'Back near the entrance, crawl through the new opening and defeat Dead Hand. Open the chest for the Lens of Truth.' },
+    {
+      text: 'As an adult, talk to the music box man in the Kakariko windmill to learn the Song of Storms.', at: both('kakariko-village', 0.78, 0.5),
+      details: [
+        'The man with the music box in the Kakariko windmill teaches you the Song of Storms. Stand near him as an adult and play your ocarina to learn it.',
+      ],
+    },
+    {
+      text: 'Return the Master Sword in the Temple of Time to become a child again.', at: both('hyrule-castle-town', 0.8, 0.24),
+      details: [
+        'Go to the Temple of Time and put the Master Sword back in its pedestal to become a child.',
+      ],
+    },
+    {
+      text: 'As a child, play the Song of Storms in the windmill to drain the well.', at: both('kakariko-village', 0.78, 0.5),
+      details: [
+        'As a child, go back into the windmill and play the Song of Storms. The windmill speeds up and the water in the village well drains away.',
+      ],
+    },
+    {
+      text: 'Climb down into the well and follow the water channel to the Triforce mark. Play Zelda’s Lullaby.', at: { zone: 'kakariko-village', at: { nino: { x: 0.635, y: 0.51 } } },
+      details: [
+        'Climb down into the well, crawl through the opening, and go down the ladder. The wall beside the skeleton near the start is fake; walk through it.',
+        'Follow the shallow water channel around the main room. A Green Bubble (flying skull) and a Skulltula wait in the northwest corner.',
+        'At the far end, water pours out of a stone mouth. The Triforce mark is underneath it. Stand on it and play Zelda’s Lullaby; the flow stops and the pools drain.',
+      ],
+    },
+    {
+      text: 'Back near the entrance, crawl through the new opening and defeat Dead Hand. Open the chest for the Lens of Truth.',
+      details: [
+        'Go back toward the fake entrance wall and drop into the pool that has now drained. Open the chest there, then crawl through the low opening behind it.',
+        'Kill the Skulltula, climb the ledge, and enter Dead Hand’s room. Let one of the floor hands grab you, mash to break free, and Dead Hand comes over and lowers its head. Hit its head, and step back when it burrows. Repeat until the chest appears with the Lens of Truth.',
+        'The Lens shows fake walls, hidden chests and invisible enemies, but it uses magic while it is on, so turn it off between checks.',
+      ],
+    },
   ],
   'dins-fire': [
-    { text: 'Climb Death Mountain Trail to the summit.', at: { zone: 'death-mountain-trail', at: { x: 0.6, y: 0.22 } } },
-    { text: 'Bomb the cracked wall by the owl’s perch and go in.', at: { zone: 'death-mountain-trail', at: { x: 0.62, y: 0.16 } } },
-    { text: 'Stand on the Triforce mark, play Zelda’s Lullaby, and pay the Great Fairy 25 rupees for the magic meter and Din’s Fire.' },
+    {
+      text: 'Climb Death Mountain Trail to the summit.', at: { zone: 'death-mountain-trail', at: { x: 0.6, y: 0.22 } },
+      details: [
+        'Climb Death Mountain Trail past the turn for Goron City. Watch for falling rocks near the top and climb the last wall to the summit clearing.',
+      ],
+    },
+    {
+      text: 'Bomb the cracked wall by the owl’s perch and go in.', at: { zone: 'death-mountain-trail', at: { x: 0.62, y: 0.16 } },
+      details: [
+        'Beside the summit clearing, where the owl perches, there is a cracked wall. Blow it up with a bomb or a Bomb Flower and go into the fountain.',
+      ],
+    },
+    {
+      text: 'Stand on the Triforce mark, play Zelda’s Lullaby, and pay the Great Fairy 25 rupees for the magic meter and Din’s Fire.',
+      details: [
+        'Stand on the Triforce mark and play Zelda’s Lullaby. The Great Fairy appears. Pay her 25 rupees and you get the magic meter and Din’s Fire.',
+        'Din’s Fire is a ring of fire around you that lights every torch in reach at once. Each cast uses some magic.',
+      ],
+    },
   ],
   shadow: [
     {
@@ -590,17 +840,75 @@ export const detailedSteps: Readonly<Record<string, readonly DetailedStep[]>> = 
     },
   ],
   fortress: [
-    { text: 'Cross Gerudo Valley to the broken bridge. Use the Longshot on the tree across it, or jump it with Epona.', at: { zone: 'gerudo-valley', at: { x: 0.5, y: 0.55 } } },
-    { text: 'Sneak into the fortress. If a guard spots you, you are thrown in a cell and have to climb out.', at: { zone: 'gerudos-fortress', at: { x: 0.107, y: 0.551 } } },
-    { text: 'Find each of the four imprisoned carpenters. Defeat the guard in each area for the cell key and free them.', at: { zone: 'gerudos-fortress', at: { x: 0.4, y: 0.35 } } },
-    { text: 'After the last rescue, accept the Gerudo pass and talk to the guard at the desert gate.', at: { zone: 'gerudos-fortress', at: { x: 0.12, y: 0.12 } } },
+    {
+      text: 'Cross Gerudo Valley to the broken bridge. Use the Longshot on the tree across it, or jump it with Epona.', at: { zone: 'gerudo-valley', at: { x: 0.5, y: 0.55 } },
+      details: [
+        'Gerudo Valley is to the west of Hyrule Field. The bridge over the gorge is broken. Longshot to the target across the gap, or jump it on Epona. Bring plenty of arrows.',
+      ],
+    },
+    {
+      text: 'Sneak into the fortress. If a guard spots you, you are thrown in a cell and have to climb out.', at: { zone: 'gerudos-fortress', at: { x: 0.107, y: 0.551 } },
+      details: [
+        'Go past the carpenters’ tent to the fortress. The guards catch you if they see you. Shoot one with an arrow from cover to stun her, then slip past.',
+        'If you are caught you are thrown in a cell. Hookshot the wooden beam above the cell window, drop out, and take the first door on the left.',
+      ],
+    },
+    {
+      text: 'Find each of the four imprisoned carpenters. Defeat the guard in each area for the cell key and free them.', at: { zone: 'gerudos-fortress', at: { x: 0.4, y: 0.35 } },
+      details: [
+        'Each carpenter is in a cell guarded by a Gerudo fighter. Beat her for the key: sidestep her leaping attack, hit her after she lands, and back off from her spin.',
+        'Ichiro: through the left-hand doorway near the prison window, in the first cell. Leave by the exit near his cell and take the next left door, dealing with the guard by the crate at the far end.',
+        'Jiro: outside, stun the guard on the left ledge, climb up, and go in. Sabooru: leave Jiro’s room by the passage right of the cells, climb down the vines, and go through the door straight ahead.',
+        'Shiro: from the top of the vines, take the left door and stay on the high route above the guards. Cross to the far ramp, go outside, drop to the doorway on the right, stun the guard, and turn right to his cell.',
+      ],
+    },
+    {
+      text: 'After the last rescue, accept the Gerudo pass and talk to the guard at the desert gate.', at: { zone: 'gerudos-fortress', at: { x: 0.12, y: 0.12 } },
+      details: [
+        'After the fourth rescue a Gerudo gives you the Gerudo membership card. Guards leave you alone from now on.',
+        'Climb up to the guard above the desert gate at the back of the fortress and talk to her. She opens it for the Haunted Wasteland.',
+      ],
+    },
   ],
   gauntlets: [
-    { text: 'As an adult, go through the desert gate and follow the flags across the Haunted Wasteland.', at: { zone: 'gerudos-fortress', at: { x: 0.058, y: 0.068 } } },
-    { text: 'At the stone shelter, use the Lens of Truth to see the ghost guide and follow it to Desert Colossus.', at: { zone: 'haunted-wasteland', at: { x: 0.5, y: 0.5 } } },
-    { text: 'Walk to the Spirit Temple. Step out again and Sheik teaches you the Requiem of Spirit.', at: { zone: 'desert-colossus', at: { x: 0.17, y: 0.48 } } },
-    { text: 'Return the Master Sword in the Temple of Time, then play the Requiem of Spirit as a child to warp back.', at: both('hyrule-castle-town', 0.8, 0.24) },
-    { text: 'Talk to Nabooru inside, then crawl into the child route. Work through the sun switches and defeat the Iron Knuckle to reach the Silver Gauntlets chest.', at: { zone: 'desert-colossus', at: { x: 0.17, y: 0.48 } } },
+    {
+      text: 'As an adult, go through the desert gate and follow the flags across the Haunted Wasteland.', at: { zone: 'gerudos-fortress', at: { x: 0.058, y: 0.068 } },
+      details: [
+        'Bring the Lens of Truth with magic, and the Longshot or the Hover Boots. Leave Epona behind.',
+        'Just past the gate a river of quicksand blocks the way. Longshot from the crate near the entrance to the crate on the far side, or hover across with the Hover Boots.',
+        'Then walk from flag to flag through the sandstorm, keeping the last flag behind you. Ignore the Leevers (burrowing sand creatures).',
+      ],
+    },
+    {
+      text: 'At the stone shelter, use the Lens of Truth to see the ghost guide and follow it to Desert Colossus.', at: { zone: 'haunted-wasteland', at: { x: 0.5, y: 0.5 } },
+      details: [
+        'At the stone shelter, climb the ramp to the roof and turn on the Lens of Truth. A ghost (Poe) appears. Follow it closely, and don’t stop to fight, or you can lose it in the storm.',
+        'Near the end it makes a long straight run toward a single far-off flag. Keep going in that direction and you reach Desert Colossus.',
+      ],
+    },
+    {
+      text: 'Walk to the Spirit Temple. Step out again and Sheik teaches you the Requiem of Spirit.', at: { zone: 'desert-colossus', at: { x: 0.17, y: 0.48 } },
+      details: [
+        'Walk into the Spirit Temple, the giant statue in the cliff. As an adult you can’t fit through the small crawlspace inside, so step back out. Sheik meets you there and teaches you the Requiem of Spirit.',
+      ],
+    },
+    {
+      text: 'Return the Master Sword in the Temple of Time, then play the Requiem of Spirit as a child to warp back.', at: both('hyrule-castle-town', 0.8, 0.24),
+      details: [
+        'Play the Prelude of Light to warp to the Temple of Time and put the Master Sword back to become a child. Then play the Requiem of Spirit to warp to Desert Colossus as a child.',
+      ],
+    },
+    {
+      text: 'Talk to Nabooru inside, then crawl into the child route. Work through the sun switches and defeat the Iron Knuckle to reach the Silver Gauntlets chest.', at: { zone: 'desert-colossus', at: { x: 0.17, y: 0.48 } },
+      details: [
+        'Inside, talk to Nabooru at the far left of the entrance and agree to fetch the Silver Gauntlets. Crawl through the small hole into the child route.',
+        'Stalfos room: stun them with the Boomerang, then hit them. Hit the switch behind the fence with the Boomerang to make a bridge. Fire Keese can burn a Deku Shield, so carry the Hylian Shield if it fits.',
+        'Collect the silver rupees (one behind a torch, four on the fence), and light both torches with a Deku Stick or Din’s Fire for a small key. Use it on the far door and climb up.',
+        'Upstairs, hit the high switch for a chest of Bombchus and use one on the cracked wall. Carry flame from the torch at the top of the stairs to the two statue torches for the map, then push the statue off the edge onto the switch.',
+        'Bomb the three Beamos, collect the silver rupees, light the other torches for a key, and push the sun block into the sunlight to open the door.',
+        'Iron Knuckle: you can’t block its axe as a child. Sidestep the overhead chop and step back from the side swings, hitting it after each. When it falls, go outside onto the statue’s hand and open the chest for the Silver Gauntlets.',
+      ],
+    },
   ],
   spirit: [
     {
@@ -654,8 +962,18 @@ export const detailedSteps: Readonly<Record<string, readonly DetailedStep[]>> = 
     },
   ],
   'light-arrows': [
-    { text: 'Go to the Temple of Time as an adult and talk to Zelda for the Light Arrows.', at: { zone: 'hyrule-castle-town', at: { adulto: { x: 0.8, y: 0.24 } } } },
-    { text: 'Walk up to Ganon’s Castle. The sages build a bridge over the lava.', at: { zone: 'hyrule-castle', at: { adulto: { x: 0.5, y: 0.1 } } } },
+    {
+      text: 'Go to the Temple of Time as an adult and talk to Zelda for the Light Arrows.', at: { zone: 'hyrule-castle-town', at: { adulto: { x: 0.8, y: 0.24 } } },
+      details: [
+        'Once you have all six medallions (after the Spirit Temple), go to the Temple of Time as an adult. A scene plays and you are given the Light Arrows.',
+      ],
+    },
+    {
+      text: 'Walk up to Ganon’s Castle. The sages build a bridge over the lava.', at: { zone: 'hyrule-castle', at: { adulto: { x: 0.5, y: 0.1 } } },
+      details: [
+        'Go to where Hyrule Castle stood, past Castle Town. The six Sages build a bridge of light across the lava, and you can cross into Ganon’s Castle.',
+      ],
+    },
   ],
   castle: [
     {
