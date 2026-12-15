@@ -443,6 +443,10 @@ const s = styles({
   mark: { size: { width: 20, height: 20 }, color: "$good" },
   bullet: { size: { width: 20, height: 20 }, color: "$muted" },
   body: { flexDirection: "column", gap: "$space.3", flexGrow: 1 },
+  // The tab's pane spans the whole menu. Its steps sit in a centred column, so each Details button stays beside its
+  // step, and the keys line keeps clear of the bottom edge, where the pane cut it off.
+  pageOuter: { flexDirection: "column", alignItems: "center", flexGrow: 1, padding: { bottom: 56 } },
+  page: { flexDirection: "column", gap: "$space.3", flexGrow: 1, size: { width: "100%" }, maxSize: { width: 1080 } },
   // A window draws no fill of its own, so without one the pause page behind it shows through its text.
   window: { background: "$surface", padding: "$space.5", borderRadius: "$radius.card", boxShadow: { x: 0, y: 8, blur: 32, spread: 0, color: "#000000cc" } },
   scroll: { flexGrow: 1, gap: "$space.2" },
@@ -523,9 +527,12 @@ function Tracker({ showStep }: { showStep: boolean; rev: number }) {
 
 let hud: ReturnType<typeof mount> | null = null;
 
+// The game's own HUD is hidden in the pause menu, so the tracker is too: over the menu it covered the tab's buttons.
+let gamePaused = false;
+
 function drawTracker(): void {
   if (!hud) return;
-  const on = setting("tracker", true) && fresh();
+  const on = setting("tracker", true) && fresh() && !gamePaused;
   hud.update(on ? <Tracker showStep={setting("tracker_step", false)} rev={++rev} /> : <Box />);
 }
 
@@ -536,6 +543,8 @@ function drawTracker(): void {
  * 720-wide window, so 52 fits the pause tab, and 46 leaves the 860-wide window room for each step's Details button.
  */
 const STEP_CHARS = 46;
+/** The tab's centred column is wider than the window, so its steps take longer lines. */
+const PAGE_STEP_CHARS = 64;
 const DETAIL_CHARS = 60;
 
 const stepIcon = (step: StepView) => (step.state === "done" ? "check" : step.state === "current" ? "chevron-right" : "dot");
@@ -573,7 +582,7 @@ function showDetails(index: number | null): void {
 }
 
 /** A quest's steps to work through: Up and Down go through them, A ticks one, Right is its Details. */
-function StepList({ quest }: { quest: GuideQuest }) {
+function StepList({ quest, width = STEP_CHARS }: { quest: GuideQuest; width?: number }) {
   const steps = stepsView(quest, guide?.current ?? null, marks);
   if (steps.length === 0) return <Note tone="muted">Atlas has no steps for this quest.</Note>;
   return (
@@ -589,7 +598,7 @@ function StepList({ quest }: { quest: GuideQuest }) {
             onPress={() => toggleStep(quest, step.index)}
           >
             <Icon name={stepIcon(step)} style={step.state === "done" ? s.mark : s.bullet} />
-            <StepLines step={step} width={STEP_CHARS} />
+            <StepLines step={step} width={width} />
           </Pressable>
           <Button variant="ghost" focusKey={`details-${step.index}`} onPress={() => showDetails(step.index)}>
             Details
@@ -700,23 +709,25 @@ function QuestGuidePage(_: { rev: number }) {
   }
   const details = detailStep !== null;
   return (
-    <Box style={s.body}>
-      {detailStep !== null ? (
-        <Scroll page="atlas-quest-guide" style={s.scroll}>
-          <StepDetails quest={quest} index={detailStep} />
-        </Scroll>
-      ) : (
-        <>
-          <QuestChoice quests={quests} />
+    <Box style={s.pageOuter}>
+      <Box style={s.page}>
+        {detailStep !== null ? (
           <Scroll page="atlas-quest-guide" style={s.scroll}>
-            <StepList quest={quest} />
+            <StepDetails quest={quest} index={detailStep} />
           </Scroll>
-        </>
-      )}
-      <Box style={s.footer}>
-        <Text style={s.footerText} maxLines={1}>
-          {details ? PAGE_DETAIL_KEYS : PAGE_KEYS}
-        </Text>
+        ) : (
+          <>
+            <QuestChoice quests={quests} />
+            <Scroll page="atlas-quest-guide" style={s.scroll}>
+              <StepList quest={quest} width={PAGE_STEP_CHARS} />
+            </Scroll>
+          </>
+        )}
+        <Box style={s.footer}>
+          <Text style={s.footerText} maxLines={1}>
+            {details ? PAGE_DETAIL_KEYS : PAGE_KEYS}
+          </Text>
+        </Box>
       </Box>
     </Box>
   );
@@ -757,8 +768,7 @@ function StepsWindow(_: { rev: number }) {
 }
 
 let pageBody: { update(el: unknown): void } | null = null;
-// Longshot removes a pause tab, a footer button or a System page button once the mod lets go of its handle, so the
-// mod keeps every handle for as long as it runs. Without this the tab was added and then dropped again.
+// The mod keeps its pause menu handles for as long as it runs.
 const keep: unknown[] = [];
 let stepsWindow: (ReturnType<typeof mount> & { open(): void; close(): void; isOpen: boolean }) | null = null;
 
@@ -830,6 +840,13 @@ export async function startQuestGuide(): Promise<void> {
     hud = mount(<Box />, { surface: "hud", region: "top-right", id: "tracker", title: "Quest tracker" });
   });
 
+  tryStart("hiding the tracker in the pause menu", () => {
+    gameNs.paused.on((e: { game?: boolean }) => {
+      gamePaused = e.game === true;
+      drawTracker();
+    });
+  });
+
   tryStart("the Quest Guide tab", () => {
     if (!has("game.pauseMenu.addPage")) throw new Error("this game build cannot add pause menu tabs");
     const page = createPausePage({ id: "quest-guide", label: "Quest Guide" }, { after: "collection" });
@@ -858,7 +875,7 @@ export async function startQuestGuide(): Promise<void> {
       button.pressed.on(() => openSteps());
     }
     page.setVisible?.(true);
-    log.info("Atlas Quest Guide: added the Quest Guide tab after Key Items.");
+    log.info("Atlas Quest Guide: added the Quest Guide tab after Collection.");
   });
 
   tryStart("the steps window", () => {

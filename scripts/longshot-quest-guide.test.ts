@@ -319,7 +319,7 @@ describe('the quest guide in the game', () => {
     expect(steps.length).toBeGreaterThan(1)
     for (const t of texts) {
       expect(t.maxLines).toBe(1)
-      expect(t.text.trim().length).toBeLessThanOrEqual(52)
+      expect(t.text.trim().length).toBeLessThanOrEqual(64)
     }
     world.file = guideFile({ seq: 7 })
     for (const f of world.every) f()
@@ -469,9 +469,15 @@ describe('the quest guide in the game', () => {
     expect((tracker.el as El).props).not.toEqual(before.props)
   })
 
-  it('draws no steps hint over the pause menu', () => {
+  it('draws no steps hint over the pause menu, and hides the tracker there', () => {
     expect(world.mounts.find((m) => (m.options as { id?: string })?.id === 'steps-hint')).toBeUndefined()
-    expect(world.paused).toEqual([])
+    const tracker = world.mounts.find((m) => (m.options as { id?: string })?.id === 'tracker')
+    if (!tracker) throw new Error('no tracker')
+    expect(textOf(tracker.el)).not.toBe('')
+    for (const f of world.paused) f({ game: true })
+    expect(textOf(tracker.el)).toBe('')
+    for (const f of world.paused) f({ game: false })
+    expect(textOf(tracker.el)).not.toBe('')
   })
 
   it('goes through the steps on the Quest Guide tab, ticks one with A, and opens its Details there', () => {
