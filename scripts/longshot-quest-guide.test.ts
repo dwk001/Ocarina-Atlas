@@ -8,6 +8,7 @@ type Fn = (...args: unknown[]) => void
 type El = { type: unknown; props: Record<string, unknown> }
 
 const world = vi.hoisted(() => ({
+  settings: {} as Record<string, unknown>,
   file: null as unknown,
   clock: 0,
   every: [] as Fn[],
@@ -51,7 +52,7 @@ vi.mock('longshot/log', () => {
   const push = (m: string) => world.logs.push(m)
   return { default: { info: push, warn: push, error: push } }
 })
-vi.mock('longshot/settings', () => ({ default: { get: () => undefined }, changed: { on: () => {} } }))
+vi.mock('longshot/settings', () => ({ default: { get: (id: string) => world.settings[id] }, changed: { on: () => {} } }))
 vi.mock('longshot/input', () => ({
   action: (id: string) => ({ pressed: { on: (f: Fn) => (world.actions[id] ??= []).push(f) } }),
 }))
@@ -206,29 +207,35 @@ describe('the quest guide in the game', () => {
     expect(items[0]?.icon.file).toBe('images/item-skulltula.png')
   })
 
-  it('shows the quest, its step and the count on the tracker', () => {
+  it('keeps the tracker to the quest and its objective with the count', () => {
     const hud = world.mounts.find((m) => (m.options as { surface?: string })?.surface === 'hud')
     const text = textOf(hud?.el)
     expect(text).toContain('Clear the Fire Temple')
-    expect(text).toContain('Free each Goron')
     expect(text).toContain('Free the captive Gorons')
     expect(text).toContain('1/2')
+    expect(text).not.toContain('Free each Goron')
+    expect(textsOf(hud?.el)).toHaveLength(3)
   })
 
-  it('stacks the tracker as one-line rows, so a long step cannot draw over the counts', async () => {
+  it('adds one short step line when asked, and never lets a long step run on', async () => {
     const long = 'Free each imprisoned Goron to get their key. Climb through the boulder maze and the fire walls to the Megaton Hammer.'
+    world.settings.tracker_step = true
     world.file = guideFile({ seq: 5, current: { objectiveId: 'fire', title: 'Clear the Fire Temple', chapter: 'Adult', hint: '', stepIndex: 3, stepCount: 6, step: long } })
     for (const f of world.every) f()
     await flush()
     const hud = world.mounts.find((m) => (m.options as { surface?: string })?.surface === 'hud')
     const texts = textsOf(hud?.el)
-    expect(texts.length).toBeGreaterThan(3)
+    expect(texts).toHaveLength(4)
     for (const t of texts) {
       expect(t.maxLines).toBe(1)
-      expect(t.text.trim().length).toBeLessThanOrEqual(44)
+      expect(t.text.trim().length).toBeLessThanOrEqual(32)
     }
     expect(texts.map((t) => t.text.trim())).toContain('Free the captive Gorons')
-    expect(texts.some((t) => t.text.startsWith('4/6: Free each imprisoned Goron'))).toBe(true)
+    expect(texts.some((t) => t.text.startsWith('Free each imprisoned Goron') && t.text.endsWith('...'))).toBe(true)
+    world.settings.tracker_step = undefined
+    for (const f of world.every) f()
+    await flush()
+    expect(textsOf(world.mounts.find((m) => (m.options as { surface?: string })?.surface === 'hud')?.el)).toHaveLength(3)
   })
 
   it('checks off the nearest quest item with its key, and Atlas sees it', () => {
