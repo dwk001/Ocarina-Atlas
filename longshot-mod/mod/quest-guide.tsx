@@ -43,6 +43,7 @@ import {
   markStep,
   markerId,
   matchTargets,
+  parseGuideDetails,
   parseGuideFile,
   parseStepMarks,
   sceneOf,
@@ -53,6 +54,7 @@ import {
   wrapText,
   type FoundStore,
   type FoundTarget,
+  type GuideDetails,
   type GuideFile,
   type GuideQuest,
   type Placement,
@@ -61,6 +63,8 @@ import {
 } from "./quest-model.ts";
 
 const GUIDE_FILE = "src/atlas-guide.json";
+/** Each step's full directions, written by Atlas beside the feed. Read again only when the feed names a new one. */
+const DETAILS_FILE = "src/atlas-guide-details.json";
 /** Atlas rewrites the guide every few seconds while it is open: past this, its markers and tracker are hidden. */
 const STALE_MS = 30_000;
 /** How near Link has to be to a quest item for the "check off" key to reach it, in metres. */
@@ -69,6 +73,9 @@ const CHECK_REACH = 8;
 // ---- What the mod knows ----
 
 let guide: GuideFile | null = null;
+let details: GuideDetails | null = null;
+/** The details file being read, so a slow read is not started twice. */
+let detailsReading = "";
 let guideSeenAt = 0;
 let guideUpdatedAt = -1;
 let lastReadError = "";
@@ -191,6 +198,9 @@ async function readGuide(): Promise<void> {
     }
     const targetsChanged = !guide || JSON.stringify(guide.targets) !== JSON.stringify(parsed.targets);
     guide = parsed;
+    if (parsed.detailsRev && parsed.detailsRev !== details?.rev && parsed.detailsRev !== detailsReading) {
+      void readDetails(parsed.detailsRev);
+    }
     if (targetsChanged && mapName) void findTargets(mapName);
     if (changedSeq) refresh();
   } catch (e) {
@@ -204,6 +214,23 @@ async function readGuide(): Promise<void> {
     const msg = String(e);
     if (msg !== lastReadError) log.warn(`Atlas Quest Guide: could not read ${GUIDE_FILE}: ${msg}`);
     lastReadError = msg;
+  }
+}
+
+async function readDetails(rev: string): Promise<void> {
+  detailsReading = rev;
+  try {
+    const parsed = parseGuideDetails(await files.json(DETAILS_FILE));
+    if (parsed) {
+      details = parsed;
+      drawPage();
+      drawWindow();
+    }
+  } catch (e) {
+    if (!(e instanceof NotFoundError)) log.warn(`Atlas Quest Guide: could not read ${DETAILS_FILE}: ${String(e)}`);
+  } finally {
+    // A file that was not there yet, or was not right, is tried again with the next feed.
+    if (details?.rev !== rev) detailsReading = "";
   }
 }
 
@@ -472,7 +499,18 @@ const s = styles({
   detailText: { color: "$inkBright" },
   detailLabel: { color: "$muted", fontSize: "$text.small" },
   detailInfo: { color: "$ink", fontSize: "$text.small" },
-  detailButtons: { flexDirection: "row", gap: "$space.3", margin: { top: "$space.3" } },
+  detailButtons: { flexDirection: "row", gap: "$space.3", margin: { top: "$space.3", bottom: "$space.2" } },
+  // A paragraph of a step's directions: a focus stop for scrolling, its border alone showing the focus so the text
+  // keeps its contrast.
+  detailPara: {
+    flexDirection: "column",
+    padding: { left: "$space.2", right: "$space.2", top: 4, bottom: 4 },
+    borderRadius: "$radius",
+    border: 2,
+    borderColor: "#00000000",
+    focus: { borderColor: "$focus" },
+  },
+  detailParaText: { color: "$inkBright" },
   questTitle: { color: "$accent", fontWeight: "bold" },
   footer: { flexDirection: "row", justifyContent: "center", padding: { top: "$space.2" } },
   footerText: { color: "$muted", fontSize: "$text.small" },
@@ -661,12 +699,22 @@ function stepObjectives(quest: GuideQuest, index: number): string[] {
     });
 }
 
-/** One step whole: its text, where it happens, the quest's goal, what it counts, and a button to tick it. */
+/** A step's full directions from Atlas's details file, one paragraph an entry, or none. */
+function stepDetails(quest: GuideQuest, index: number): string[] {
+  return details?.quests[quest.id]?.[index] ?? [];
+}
+
+/**
+ * One step whole: its text, where it happens, what it counts, a button to tick it, then its full directions. The
+ * buttons come first, where the focus starts, so the top of the page shows. Each paragraph is a focus stop of its
+ * own: the game scrolls a page to the focus, so Down reads on through a long one with the D-pad or the stick.
+ */
 function StepDetails({ quest, index }: { quest: GuideQuest; index: number }) {
   const steps = stepsView(quest, guide?.current ?? null, marks);
   const step = steps[index];
   if (!step) return <Note tone="muted">This step is gone from Atlas's guide.</Note>;
   const where = step.state === "done" ? ", done" : step.state === "current" ? ", the one you are on" : "";
+  const paragraphs = stepDetails(quest, index);
   return (
     <Box style={s.details}>
       <Text style={s.questTitle} maxLines={1}>
@@ -685,7 +733,8 @@ function StepDetails({ quest, index }: { quest: GuideQuest; index: number }) {
           {wrapText(`Where: ${step.place}`, DETAIL_CHARS, 1)[0] ?? ""}
         </Text>
       ) : null}
-      {quest.hint
+      {/* The quest's own hint reads as its first step, which misled on later ones; a step with directions needs none. */}
+      {quest.hint && paragraphs.length === 0
         ? wrapText(`Goal: ${quest.hint}`, DETAIL_CHARS + 6).map((text, i) => (
             <Text key={`goal-${i}`} style={s.detailInfo} maxLines={1}>
               {text}
@@ -711,6 +760,27 @@ function StepDetails({ quest, index }: { quest: GuideQuest; index: number }) {
           Back to steps
         </Button>
       </Box>
+      {paragraphs.length ? (
+        <Text style={s.detailHead} maxLines={1}>
+          {`How to do it, ${paragraphs.length} parts (Down reads on)`}
+        </Text>
+      ) : null}
+      {paragraphs.map((paragraph, i) => (
+        <Pressable
+          key={`para-${i}`}
+          focusKey={`detail-para-${i}`}
+          label={`Part ${i + 1} of ${paragraphs.length}`}
+          help="Up and Down read the directions."
+          style={s.detailPara}
+          onPress={() => {}}
+        >
+          {wrapText(`${i + 1}. ${paragraph}`, DETAIL_CHARS + 4).map((text, j) => (
+            <Text key={`para-${i}-${j}`} style={s.detailParaText} maxLines={1}>
+              {text}
+            </Text>
+          ))}
+        </Pressable>
+      ))}
     </Box>
   );
 }
@@ -740,7 +810,7 @@ function QuestChoice({ quests }: { quests: readonly GuideQuest[] }) {
 }
 
 const PAGE_KEYS = "Up and Down: steps   A: tick   Right: Details";
-const PAGE_DETAIL_KEYS = "A: press";
+const PAGE_DETAIL_KEYS = "Up and Down: read on   A: press";
 
 /** The Quest Guide tab: the quest's steps to go through and tick off, or one step's details. */
 function QuestGuidePage(_: { rev: number }) {
@@ -776,7 +846,7 @@ function QuestGuidePage(_: { rev: number }) {
 }
 
 const LIST_KEYS = "Up and Down: steps   A: tick   Right: Details   B: close";
-const DETAIL_KEYS = "A: press   B: close";
+const DETAIL_KEYS = "Up and Down: read on   A: press   B: close";
 
 function StepsWindow(_: { rev: number }) {
   const quests = guide?.quests ?? [];

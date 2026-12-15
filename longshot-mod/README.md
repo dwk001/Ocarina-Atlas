@@ -91,7 +91,8 @@ In the mod's settings page (Mods tab):
   chord saved earlier: select its controller field and press Delete to clear it.
 
 How the pieces talk: Atlas writes `src/atlas-guide.json` here (the quests, their steps, where the walkthrough is,
-the quest items to find and the area's Atlas items), as it writes the route. The mod reads the game's own
+the quest items to find and the area's Atlas items), as it writes the route, and `src/atlas-guide-details.json` once
+(each step's full directions, for the step's Details screen). The mod reads the game's own
 placements to find the quest items, and keeps what it found in its Longshot storage
 (`%APPDATA%\Longshot\modstore\global\local~atlas-route-guide.json` with the launcher on Windows). Atlas reads that
 file back to put the same items on its map; set `OCARINA_ATLAS_MODSTORE_DIR` to the `modstore` folder if yours is
@@ -175,4 +176,4 @@ in the first run. Atlas on, walkthrough mode on, the map open on the place you a
   `scripts/longshot-route-geometry.test.ts` in Atlas, and `scripts/longshot-route-guide-main.test.ts` runs
   `main.ts` against a stand-in for the game.
 - `models/lane.glb`, `images/*.png`: the lane tile and the pictures, made by `node tools/build-assets.mjs`.
-- `src/atlas-route.json`, `src/atlas-guide.json`: written by Atlas while it runs; not committed.
+- `src/atlas-route.json`, `src/atlas-guide.json`, `src/atlas-guide-details.json`: written by Atlas while it runs; not committed.

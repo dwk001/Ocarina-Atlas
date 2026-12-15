@@ -30,6 +30,7 @@ const world = vi.hoisted(() => ({
   update: [] as Fn[],
   buttons: {} as Record<string, boolean>,
   mode: null as string | null,
+  details: null as unknown,
 }))
 
 vi.mock('longshot', () => ({ has: () => true, NotFoundError: class NotFoundError extends Error {} }))
@@ -47,7 +48,14 @@ vi.mock('longshot/game', () => ({
 vi.mock('longshot/player', () => ({ default: { state: () => world.player } }))
 vi.mock('longshot/files', () => ({
   default: {
-    json: async () => {
+    json: async (file: string) => {
+      if (file.includes('details')) {
+        if (world.details === null) {
+          const { NotFoundError } = await import('longshot')
+          throw new NotFoundError('missing')
+        }
+        return world.details
+      }
       if (world.file === null) {
         const { NotFoundError } = await import('longshot')
         throw new NotFoundError('missing')
@@ -445,6 +453,34 @@ describe('the quest guide in the game', () => {
     pressOn(findAll(win?.el, 'Button')[1])
     expect(findAll(win?.el, 'Pressable')).toHaveLength(4)
     expect(findAll(win?.el, 'Pressable')[2]?.props.autoFocus).toBe(true)
+  })
+
+  it("shows a step's full directions from Atlas's details file under its buttons, each part a stop to scroll to", async () => {
+    world.details = { version: 1, rev: 'r1', quests: { fire: [[], [], ['Take the left door at the top of the stairs.', 'Step on the switch past the platforms.'], []] } }
+    world.file = guideFile({ seq: 40, detailsRev: 'r1' })
+    for (const f of world.every) f()
+    await flush()
+    await flush()
+    const win = world.mounts.find((m) => (m.options as { focus?: boolean })?.focus)
+    if (!win?.open) press(world.actions.quest_steps_key)
+    pressOn(findAll(win?.el, 'Button').filter((b) => textOf(b.props.children) === 'Details')[2])
+    const text = textOf(win?.el)
+    expect(text).toContain('How to do it, 2 parts')
+    expect(text).toContain('1. Take the left door at the top of the stairs.')
+    expect(text).toContain('2. Step on the switch past the platforms.')
+    // The quest's one-line goal read as its first step, so a step with directions leaves it out.
+    expect(text).not.toContain('Goal:')
+    expect(text).toContain('Up and Down: read on   A: press   B: close')
+    const parts = findAll(win?.el, 'Pressable').filter((p) => String(p.props.focusKey).startsWith('detail-para-'))
+    expect(parts).toHaveLength(2)
+    expect(findAll(win?.el, 'Button')[0]?.props.autoFocus).toBe(true)
+    // A step with none keeps the quest's goal.
+    pressOn(findAll(win?.el, 'Button')[1])
+    pressOn(findAll(win?.el, 'Button').filter((b) => textOf(b.props.children) === 'Details')[1])
+    expect(textOf(win?.el)).toContain('Goal: Free the Gorons and take the Megaton Hammer.')
+    pressOn(findAll(win?.el, 'Button')[1])
+    press(world.actions.quest_steps_key)
+    world.details = null
   })
 
   it('says at the foot of the window which buttons do what', () => {

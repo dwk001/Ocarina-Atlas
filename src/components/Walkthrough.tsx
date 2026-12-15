@@ -228,6 +228,14 @@ function DetailedSteps({ guide }: { guide: GuideState }) {
           </li>
         ))}
       </ol>
+      {steps[stepIndex]?.details?.length ? (
+        // The step you are on, whole: the same directions the in-game Details screen shows.
+        <ol className="mt-2 max-h-64 list-decimal space-y-1.5 overflow-y-auto border-t border-ink-700 pt-2 pl-5 leading-relaxed text-parchment-100">
+          {steps[stepIndex]!.details!.map((paragraph) => (
+            <li key={paragraph}>{tWalkthrough(paragraph)}</li>
+          ))}
+        </ol>
+      ) : null}
     </div>
   )
 }

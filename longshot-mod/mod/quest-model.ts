@@ -46,6 +46,8 @@ export type GuideFile = {
   seq: number;
   updatedAt: number;
   active: boolean;
+  /** Which details file goes with this feed ("" when Atlas names none). */
+  detailsRev: string;
   current: GuideCurrent | null;
   quests: GuideQuest[];
   targets: GuideTarget[];
@@ -54,6 +56,25 @@ export type GuideFile = {
   zone: string | null;
   items: GuideItem[];
 };
+
+/** Each step's full directions, by quest id and then by step: one paragraph an entry. */
+export type GuideDetails = { rev: string; quests: Record<string, string[][]> };
+
+/**
+ * Reads Atlas's details file. Anything that does not look right gives null. Quests, steps and paragraphs are capped,
+ * so a broken file cannot fill the mod's memory.
+ */
+export function parseGuideDetails(raw: unknown): GuideDetails | null {
+  if (!isObject(raw) || raw.version !== 1 || !isString(raw.rev) || !isObject(raw.quests)) return null;
+  const quests: Record<string, string[][]> = {};
+  for (const [id, steps] of Object.entries(raw.quests).slice(0, 400)) {
+    if (!Array.isArray(steps)) continue;
+    quests[id] = steps
+      .slice(0, 60)
+      .map((step) => (Array.isArray(step) ? step.filter(isString).slice(0, 40).map((text) => text.slice(0, 2000)) : []));
+  }
+  return { rev: raw.rev.slice(0, 64), quests };
+}
 
 /** One target the mod found in the game's files: its placement id, where it stands, and whether it is done. */
 export type FoundTarget = { key: string; x: number; y: number; z: number; done: boolean };
@@ -119,6 +140,7 @@ export function parseGuideFile(raw: unknown): GuideFile | null {
     seq: raw.seq,
     updatedAt: raw.updatedAt,
     active: raw.active,
+    detailsRev: isString(raw.detailsRev) ? raw.detailsRev.slice(0, 64) : "",
     current,
     quests,
     targets,

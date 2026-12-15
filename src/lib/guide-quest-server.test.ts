@@ -11,6 +11,7 @@ import {
   parseModstoreFound,
   parseQuestPost,
   projectFound,
+  questDetails,
   readModstore,
   resetGuideQuestForTests,
   resolveModstoreFilePath,
@@ -98,6 +99,22 @@ describe('buildQuestFeed', () => {
   })
 })
 
+describe('the details file', () => {
+  it("carries each step's directions by quest, one list a step, lined up with the feed's steps", () => {
+    const feed = buildQuestFeed({ objectiveId: 'fire', stepIndex: 0, ticks: [] }, inFireTemple)
+    const fire = questDetails.quests.fire
+    expect(fire).toBeDefined()
+    expect(fire).toHaveLength(feed.quests.find((q) => q.id === 'fire')!.steps.length)
+    expect(fire!.every((step) => step.length > 0)).toBe(true)
+    expect(questDetails.rev).toMatch(/^[0-9a-f]{12}$/)
+    expect(feed.detailsRev).toBe(questDetails.rev)
+  })
+
+  it('says where the rusted switches are on the Hammer step', () => {
+    expect(questDetails.quests.fire![4]!.join(' ')).toMatch(/rusted switch/i)
+  })
+})
+
 describe('the guide file', () => {
   it('is written to the mod folder only when one is set, and switched off when Atlas stops', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-mod-'))
@@ -110,6 +127,9 @@ describe('the guide file', () => {
     expect(written.active).toBe(true)
     expect(written.seq).toBe(1)
     expect(written.current.objectiveId).toBe('fire')
+    expect(written.detailsRev).toBe(questDetails.rev)
+    const details = JSON.parse(fs.readFileSync(path.join(dir, 'src', 'atlas-guide-details.json'), 'utf8'))
+    expect(details).toEqual(questDetails)
     await clearGuideQuestFeed()
     expect(JSON.parse(fs.readFileSync(file, 'utf8')).active).toBe(false)
     expect(getGuideQuestFeed().active).toBe(false)

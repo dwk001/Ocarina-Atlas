@@ -8,6 +8,7 @@ import {
   markStep,
   markerId,
   matchTargets,
+  parseGuideDetails,
   parseGuideFile,
   parseStepMarks,
   sceneOf,
@@ -250,5 +251,24 @@ describe('the steps window', () => {
     expect(stepsHint({ key: 'F6', pad: 'l+r' }, 4)).toBe('View+LT or F6')
     expect(stepsHint({ key: 'F6', pad: 'l+r' }, 0)).toBe('LB+RB or F6')
     expect(stepsHint(null, 1)).toBe('LB+RB')
+  })
+})
+
+describe('parseGuideDetails', () => {
+  it('reads the directions by quest and step', () => {
+    expect(parseGuideDetails({ version: 1, rev: 'abc', quests: { fire: [['One.', 'Two.'], []] } })).toEqual({
+      rev: 'abc',
+      quests: { fire: [['One.', 'Two.'], []] },
+    })
+  })
+
+  it('drops what is not text and refuses a file that is not right', () => {
+    expect(parseGuideDetails({ version: 1, rev: 'a', quests: { fire: [['One.', 2, null], 'x'], water: 'no' } })).toEqual({
+      rev: 'a',
+      quests: { fire: [['One.'], []] },
+    })
+    expect(parseGuideDetails({ version: 2, rev: 'a', quests: {} })).toBeNull()
+    expect(parseGuideDetails({ version: 1, quests: {} })).toBeNull()
+    expect(parseGuideDetails(null)).toBeNull()
   })
 })

@@ -6,7 +6,17 @@ import type { ZoneSpot } from './walkthrough-route'
  * the current step. Written from the original game's layout, so a few rooms
  * may differ in the remake.
  */
-export type DetailedStep = { text: string; at?: ZoneSpot }
+export type DetailedStep = {
+  /** The step in a line or two, as the step lists show it. */
+  text: string
+  at?: ZoneSpot
+  /**
+   * The step whole, as a walkthrough gives it: one paragraph an entry, in the order you do them (the room and its
+   * floor, what to look for, what to press). Shown on the step's Details screen. Leave it out for a step its line
+   * already says in full.
+   */
+  details?: readonly string[]
+}
 
 const kf = (x: number, y: number): ZoneSpot => ({ zone: 'kokiri-forest', at: { x, y } })
 const both = (zone: string, x: number, y: number): ZoneSpot => ({ zone, at: { nino: { x, y }, adulto: { x, y } } })
@@ -95,12 +105,80 @@ export const detailedSteps: Readonly<Record<string, readonly DetailedStep[]>> = 
     { text: 'Push the basement walls around to reach the boss door. Shoot Phantom Ganon when he rides out of a painting, then hit his magic back with your sword.' },
   ],
   fire: [
-    { text: 'In Goron City as an adult, stop the small rolling Goron with a bomb and talk to him for the Goron Tunic.', at: { zone: 'goron-city', at: { x: 0.5, y: 0.5 } } },
-    { text: 'Go through Darunia’s room into Death Mountain Crater and equip the Goron Tunic.', at: { zone: 'goron-city', at: { x: 0.541, y: 0.055 } } },
-    { text: 'Hookshot across the gap in the bridge and follow the path down to the temple.', at: { zone: 'death-mountain-crater', at: { x: 0.61, y: 0.08 } } },
-    { text: 'Free each imprisoned Goron to get their key. Climb through the boulder maze and the fire walls to the Megaton Hammer.' },
-    { text: 'Use the Hammer on the rusted switches and the pillar to open the way to the boss door.' },
-    { text: 'Hit Volvagia with the Hammer when it pokes out of a hole, then slash it with your sword.' },
+    {
+      text: 'In Goron City as an adult, stop the small rolling Goron with a bomb and talk to him for the Goron Tunic.',
+      at: { zone: 'goron-city', at: { x: 0.5, y: 0.5 } },
+      details: [
+        'Go to Goron City as an adult. The town is a stack of round floors. The small Goron rolls round the floor one level down from the entrance you came in by.',
+        'He slows down near the Bomb Flowers on that floor, where his loop starts and ends. That is the easiest place to stop him.',
+        'Set a bomb from your bag on his path just before he reaches it. Your own bombs blow up sooner than a Bomb Flower, so they are easier to time. If you miss, wait for him to come round again.',
+        'Once the blast stops him, talk to him. He is Darunia’s son. Go through all of his questions and agree to help. He gives you the Goron Tunic for free (the shop sells it later for 600 Rupees).',
+      ],
+    },
+    {
+      text: 'Go through Darunia’s room into Death Mountain Crater and equip the Goron Tunic.',
+      at: { zone: 'goron-city', at: { x: 0.541, y: 0.055 } },
+      details: [
+        'Open the menu and put on the Goron Tunic now. The crater’s heat drains your hearts quickly without it.',
+        'Drop to the bottom floor of Goron City and go through the door on the north side into Darunia’s room.',
+        'At the back of that room stands a big stone statue. Grab it and pull it out from the wall. The opening behind it leads to Death Mountain Crater.',
+      ],
+    },
+    {
+      text: 'Hookshot across the gap in the bridge and follow the path down to the temple.',
+      at: { zone: 'death-mountain-crater', at: { x: 0.61, y: 0.08 } },
+      details: [
+        'Coming into the crater from Goron City, turn left. A bridge runs off to the left with a gap in the middle.',
+        'Stand at the near end of the gap and fire the Hookshot at the far side of the bridge to pull yourself across.',
+        'Walk on a little and Sheik appears and teaches you the Bolero of Fire. Later you can play it to warp straight to this spot.',
+        'After Sheik leaves, turn left and climb the stairs. The Fire Temple’s door is at the top.',
+      ],
+    },
+    {
+      text: 'Free each imprisoned Goron to get their key. Climb through the boulder maze and the fire walls to the Megaton Hammer.',
+      details: [
+        'Guides number the small keys differently, so go by the rooms below, not by key numbers.',
+        'Entrance hall: climb the stairs and take the door on the left. Darunia is in this big lava room. Talk to him, then cross the platforms on the left side of the room and step on the switch there. It opens the first Goron’s cell, and he gives you a small key.',
+        'Back in the entrance hall, use the key on the door straight ahead. It leads to a large room with a bridge over the lava.',
+        'Lava bridge room: a caged Goron sits on the left side (key). On the right side a wall has cracks in it. Blow it open with a bomb for another Goron (key).',
+        'Climb the metal fence on the wall to the floor above. Push the stone block onto the jet of fire so it rides up like a lift to the next floor.',
+        'Pink crystal switches turn off the walls of fire for a short time. Hit one with your sword, then run through before the fire comes back.',
+        'Boulder maze: rolling boulders run along set paths, so wait for one to pass. The Dungeon Map chest is on the left side. On the right side, bomb the cracked wall to reach another Goron (key).',
+        'Find the stone eye on the wall and shoot it with an arrow. A door opens. The Compass chest is in a small alcove nearby.',
+        'Hop across the platforms to another caged Goron (key). Then find the big crack in the floor, bomb it, and drop through to the Goron below (key).',
+        'Use a key on the locked door into the fire wall maze. Walls of fire block most paths, so keep to the narrow safe lanes. Carry the small block onto the floor switch to shut the fire walls off, then reach the Goron there (key).',
+        'The last door leads to Flare Dancer, a fire creature. Hit its flames with the Hookshot to knock its core out, then slash the core. When it falls, ride the pillar in the middle of the room up.',
+        'Upstairs, hit the pink crystal to drop the fire walls, then step on the floor switch. Stone steps rise out of the lava for a few seconds. Run up them to the big chest: the Megaton Hammer.',
+      ],
+    },
+    {
+      text: 'Hammer down to the rusted switches, drop the pillar to the boss door, and get the Boss Key on the first floor.',
+      details: [
+        'Rusted switches are flat, brown, rusty plates in the floor. Your sword does nothing to them, but one hit from the Hammer pushes them in. Equip the Hammer on a button first.',
+        'Near the Hammer chest, a big stone block with a face on it sticks up out of the floor. Hammer it down. This opens the way down a floor. Hammer the face statue that blocks the doorway there and go through.',
+        'In that room, hammer the face block in the middle to make a set of stairs. Pick up a wooden crate, carry it down and set it on the blue floor switch. That holds the door open.',
+        'In the next room you are above the fire wall maze. Stand on the face block in the floor and hammer it. It sinks and you drop into a closed-off part of the maze.',
+        'Turn around: the first rusted switch is right behind you. Hammer it to open the door. Smash any black stones in the way.',
+        'Stand by the blue block and play the Song of Time to move it, then cross. The second rusted switch is by a caged Goron. Hammer it, and he gives you a key.',
+        'Hammer the big face block next to him. It falls through the floor into Darunia’s room and becomes the bridge to the boss door. Drop down to the first floor.',
+        'In the entrance hall, the statue to the right of the stairs (east side) can be hammered out of the way. Use your new key on the door behind it.',
+        'Inside: Torch Slugs crawl about. Hammer the floor near one to flip it, then hit it.',
+        'Next come floor tiles that fly at you and a Like Like. Take off the Goron Tunic and your shield before you fight it, because it swallows them. They come back when it dies.',
+        'Then a second Flare Dancer. Hookshot it out of its flames and slash the core, as before.',
+        'The third rusted switch is past it. Hammer it to free the last Goron. The Boss Key is in the big chest.',
+        'Leave by the door that takes you back to the entrance hall. Climb the stairs, take the left door into Darunia’s room, cross on the fallen pillar and open the boss door.',
+      ],
+    },
+    {
+      text: 'Hit Volvagia with the Hammer when it pokes out of a hole, then slash it with your sword.',
+      details: [
+        'Keep the Goron Tunic on and the Hammer on a button.',
+        'Volvagia is a fire dragon that rises from the holes of lava round the arena. Some flare up as a fake. Watch which hole flares last: that is where it comes out.',
+        'When its head pokes out, run over and hit it with the Hammer. While it is stunned, slash it with your sword as many times as you can.',
+        'When it flies up, it breathes fire and drops rocks from the ceiling. Watch for the dark shadows on the floor and step out of them.',
+        'Once it falls, take the Heart Container, then step into the blue light to leave. You get the Fire Medallion.',
+      ],
+    },
   ],
   'iron-boots': [
     { text: 'Walk behind King Zora’s frozen throne to reach Zora’s Fountain.', at: { zone: 'zoras-domain', at: { x: 0.945, y: 0.752 } } },

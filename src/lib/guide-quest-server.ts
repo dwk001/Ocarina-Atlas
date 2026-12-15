@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import type http from 'node:http'
 import os from 'node:os'
@@ -72,6 +73,8 @@ export type GuideQuestFeed = {
   seq: number
   updatedAt: number
   active: boolean
+  /** Which details file goes with this feed: the mod reads `atlas-guide-details.json` again when it changes. */
+  detailsRev: string
   current: {
     objectiveId: string
     title: string
@@ -180,6 +183,27 @@ function itemsForScene(state: QuestContext): { place: Place | null; items: Quest
 
 const placeNameBySlug = new Map(dataset.places.map((place) => [place.slug, place.name]))
 
+/**
+ * Each step's full directions, by quest id and then by step (an empty list for a step with none). They are long and
+ * never change while Atlas runs, so they go in a file of their own, written once, and the feed the mod reads every
+ * half second only names which one it is (`detailsRev`).
+ */
+export type GuideQuestDetails = { version: 1; rev: string; quests: Record<string, string[][]> }
+
+function buildQuestDetails(): GuideQuestDetails {
+  const quests: Record<string, string[][]> = {}
+  for (const chapter of chapters) {
+    for (const objective of chapter.objectives) {
+      const steps = detailedSteps[objective.id] ?? []
+      if (steps.some((step) => step.details?.length)) quests[objective.id] = steps.map((step) => [...(step.details ?? [])])
+    }
+  }
+  const rev = createHash('sha1').update(JSON.stringify(quests)).digest('hex').slice(0, 12)
+  return { version: 1, rev, quests }
+}
+
+export const questDetails: GuideQuestDetails = buildQuestDetails()
+
 /** Builds the whole feed from where the guide is and the live telemetry. */
 export function buildQuestFeed(post: QuestPost, state: QuestContext): Omit<GuideQuestFeed, 'seq' | 'updatedAt'> {
   const all = chapters.flatMap((chapter) => chapter.objectives.map((objective) => ({ chapter: chapter.title, objective })))
@@ -209,6 +233,7 @@ export function buildQuestFeed(post: QuestPost, state: QuestContext): Omit<Guide
   return {
     version: 1,
     active: true,
+    detailsRev: questDetails.rev,
     current: entry
       ? {
           objectiveId: entry.objective.id,
@@ -230,7 +255,7 @@ export function buildQuestFeed(post: QuestPost, state: QuestContext): Omit<Guide
 }
 
 function inactiveFeed(): Omit<GuideQuestFeed, 'seq' | 'updatedAt'> {
-  return { version: 1, active: false, current: null, quests: [], targets: [], ticks: [], scene: null, zone: null, items: [] }
+  return { version: 1, active: false, detailsRev: questDetails.rev, current: null, quests: [], targets: [], ticks: [], scene: null, zone: null, items: [] }
 }
 
 /**
@@ -253,12 +278,18 @@ export function resolveQuestFilePath(env: NodeJS.ProcessEnv = process.env, platf
   return path.join(modDir, 'src', 'atlas-guide.json')
 }
 
+/** The details file sits beside the feed. */
+export function detailsFilePath(questFile: string): string {
+  return path.join(path.dirname(questFile), 'atlas-guide-details.json')
+}
+
 let current: GuideQuestFeed = { ...inactiveFeed(), seq: 0, updatedAt: 0 }
 let comparable = ''
 let staleTimer: ReturnType<typeof setTimeout> | null = null
 let writeQueue: Promise<void> = Promise.resolve()
 let lastWrittenAt = 0
 let lastQueuedAt = 0
+let detailsWrittenTo = ''
 
 export function getGuideQuestFeed(): GuideQuestFeed {
   return current
@@ -294,6 +325,12 @@ function persist(feed: GuideQuestFeed): void {
     .then(async () => {
       if (feed.updatedAt < lastWrittenAt) return
       await fs.promises.mkdir(path.dirname(filePath), { recursive: true })
+      // The details first, so a feed naming them never reaches the mod before they do.
+      const detailsKey = `${filePath}#${questDetails.rev}`
+      if (detailsWrittenTo !== detailsKey) {
+        await swapIn(detailsFilePath(filePath), `${JSON.stringify(questDetails)}\n`)
+        detailsWrittenTo = detailsKey
+      }
       const tmp = path.join(path.dirname(filePath), '.atlas-guide.json.tmp')
       await fs.promises.writeFile(tmp, json, 'utf8')
       try {
@@ -308,6 +345,17 @@ function persist(feed: GuideQuestFeed): void {
     .catch((err) => {
       console.warn('[guide-quest] Could not write the quest file:', err instanceof Error ? err.message : err)
     })
+}
+
+async function swapIn(filePath: string, json: string): Promise<void> {
+  const tmp = `${filePath}.tmp`
+  await fs.promises.writeFile(tmp, json, 'utf8')
+  try {
+    await fs.promises.rename(tmp, filePath)
+  } catch {
+    await fs.promises.writeFile(filePath, json, 'utf8')
+    await fs.promises.rm(tmp, { force: true })
+  }
 }
 
 export function flushGuideQuestPersistence(): Promise<void> {
@@ -329,6 +377,7 @@ export function resetGuideQuestForTests(): void {
   comparable = ''
   lastWrittenAt = 0
   lastQueuedAt = 0
+  detailsWrittenTo = ''
   writeQueue = Promise.resolve()
   modstoreCache = null
 }
