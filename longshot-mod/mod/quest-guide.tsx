@@ -362,15 +362,17 @@ const s = styles({
   lineText: { color: "$ink", fontSize: "$text.small", flexGrow: 1 },
   count: { color: "$inkBright", fontSize: "$text.small", fontWeight: "bold", fontVariantNumeric: "tabular" },
   doneText: { color: "$muted", fontSize: "$text.small", flexGrow: 1 },
-  stepRow: { flexDirection: "row", gap: "$space.2", alignItems: "flexStart", padding: { top: 4, bottom: 4 } },
+  stepRow: { flexDirection: "row", gap: "$space.3", alignItems: "flexStart", padding: { top: 6, bottom: 6 } },
   stepTodo: { color: "$ink", flexGrow: 1, flexShrink: 1 },
   stepDone: { color: "$muted", flexGrow: 1, flexShrink: 1 },
   stepNow: { color: "$accent", fontWeight: "bold", flexGrow: 1, flexShrink: 1 },
   stepLines: { flexDirection: "column", flexGrow: 1, flexShrink: 1 },
   mark: { size: { width: 20, height: 20 }, color: "$good" },
   bullet: { size: { width: 20, height: 20 }, color: "$muted" },
-  body: { flexDirection: "column", gap: "$space.2", flexGrow: 1 },
-  scroll: { flexGrow: 1, gap: "$space.1" },
+  body: { flexDirection: "column", gap: "$space.3", flexGrow: 1 },
+  // A window draws no fill of its own, so without one the pause page behind it shows through its text.
+  window: { background: "$surface", padding: "$space.5", borderRadius: "$radius.card", boxShadow: { x: 0, y: 8, blur: 32, spread: 0, color: "#000000cc" } },
+  scroll: { flexGrow: 1, gap: "$space.2" },
   hint: {
     flexDirection: "row",
     gap: "$space.2",
@@ -378,7 +380,7 @@ const s = styles({
     padding: { left: "$space.3", right: "$space.3", top: "$space.1", bottom: "$space.1" },
     background: "$shade",
     borderRadius: "$radius.pill",
-    margin: { bottom: 96, right: 24 },
+    margin: { top: 12, right: 24 },
   },
   hintLabel: { color: "$ink", fontSize: "$text.small" },
   hintKeys: { color: "$inkBright", fontSize: "$text.small", fontWeight: "bold" },
@@ -443,8 +445,11 @@ function drawTracker(): void {
 
 // ---- A quest's steps, for the pause tab and the window ----
 
-/** Characters a step line holds in the window and the pause tab. Wrapped here, one text a line, as in the tracker. */
-const STEP_CHARS = 64;
+/**
+ * Characters a step line holds in the window and the pause tab. Wrapped here, one text a line, as in the tracker. The
+ * game cut 55 characters to fit a 720-wide window, so 52 in the wider window leaves room, and no step is cut.
+ */
+const STEP_CHARS = 52;
 
 function Steps({ quest }: { quest: GuideQuest }) {
   const steps = stepsView(quest, guide?.current ?? null);
@@ -492,7 +497,7 @@ function StepsWindow(_: { rev: number }) {
   const quests = guide?.quests ?? [];
   const quest = quests[windowQuest];
   return (
-    <Window title="Quest steps" width={720} height={640} closeOn="quest_steps_key">
+    <Window title="Quest steps" width={860} height={680} closeOn="quest_steps_key" style={s.window}>
       <Box style={s.body}>
         {quest ? (
           <>
@@ -545,8 +550,8 @@ function openSteps(): void {
 /**
  * A mod cannot add to the game's own button bar at the foot of a stock pause tab (Threads of Time's "See Tapestry",
  * "Back"), and cannot tell which stock tab is open. So while the game's pause menu is open the mod draws its own small
- * hint at the bottom right, over the bar, naming the steps window's buttons; on the Quest Guide tab it hides, as that
- * tab's own bar has its Steps window button.
+ * hint in the top right corner, beside the tab bar where the page has no text, naming the steps window's buttons; on
+ * the Quest Guide tab it hides, as that tab's own bar has its Steps window button.
  */
 function PauseHint({ keys }: { keys: string }) {
   return (
@@ -637,7 +642,7 @@ export async function startQuestGuide(): Promise<void> {
 
   tryStart("the pause menu hint", () => {
     // Shown over the game's pause menu, where the game's own HUD (and the mods' with it) is hidden.
-    hint = mount(<Box />, { surface: "hud", region: "bottom-right", id: "steps-hint", title: "Quest steps hint", hideWithGame: false });
+    hint = mount(<Box />, { surface: "hud", region: "top-right", id: "steps-hint", title: "Quest steps hint", hideWithGame: false });
     gameNs.paused.on((e: { game?: boolean }) => {
       gamePaused = e.game === true;
       drawHint();

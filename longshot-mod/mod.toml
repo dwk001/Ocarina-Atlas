@@ -76,8 +76,9 @@ default = false
 id = "quest_steps_key"
 type = "keybind"
 label = "Quest steps window"
-help = "Opens and closes the window with the quest's Atlas steps, the done ones checked off, from any page of the pause menu or in play. Left and Right switch quests. On a controller, hold L and press R (L+R)."
-default = { key = "F6", pad = "L+R" }
+help = "Opens and closes the window with the quest's Atlas steps, the done ones checked off, from any page of the pause menu or in play. Left and Right switch quests. On a controller, press both triggers (ZL+ZR, LT+RT on an Xbox pad)."
+default = "F6"
+pad = "zl+zr"
 
 [[settings]]
 id = "quest_check_key"

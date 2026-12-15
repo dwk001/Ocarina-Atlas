@@ -278,7 +278,7 @@ describe('the quest guide in the game', () => {
     expect(steps.length).toBeGreaterThan(1)
     for (const t of texts) {
       expect(t.maxLines).toBe(1)
-      expect(t.text.trim().length).toBeLessThanOrEqual(64)
+      expect(t.text.trim().length).toBeLessThanOrEqual(52)
     }
     world.file = guideFile({ seq: 7 })
     for (const f of world.every) f()
@@ -288,7 +288,8 @@ describe('the quest guide in the game', () => {
   it('gives the steps window a controller chord as well as F6', () => {
     const toml = readFileSync(new URL('../longshot-mod/mod.toml', import.meta.url), 'utf8')
     const block = toml.split('[[settings]]').find((b) => b.includes('id = "quest_steps_key"')) ?? ''
-    expect(block).toContain('default = { key = "F6", pad = "L+R" }')
+    expect(block).toContain('default = "F6"')
+    expect(block).toContain('pad = "zl+zr"')
   })
 
   it('opens the steps window on the current quest from its key, the System button or the tab', () => {
@@ -323,11 +324,11 @@ describe('the quest guide in the game', () => {
 
   it('names the steps buttons in its own hint while the game is paused, but not on its own tab', () => {
     const hint = world.mounts.find((m) => (m.options as { id?: string })?.id === 'steps-hint')
-    expect(hint?.options).toMatchObject({ surface: 'hud', region: 'bottom-right', hideWithGame: false })
-    world.settings.quest_steps_key = { key: 'F6', pad: 'L+R' }
+    expect(hint?.options).toMatchObject({ surface: 'hud', region: 'top-right', hideWithGame: false })
+    world.settings.quest_steps_key = { key: 'F6', pad: 'zl+zr' }
     for (const f of world.paused) f({ game: true, paused: true })
     expect(textOf(hint?.el)).toContain('Quest steps')
-    expect(textOf(hint?.el)).toContain('LB+RB or F6')
+    expect(textOf(hint?.el)).toContain('LT+RT or F6')
     world.pageActive = true
     for (const f of world.paused) f({ game: true, paused: true })
     expect(textOf(hint?.el).trim()).toBe('')

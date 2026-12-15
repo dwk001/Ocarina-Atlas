@@ -285,10 +285,11 @@ const PAD_LABELS: Record<string, string> = { L: "LB", R: "RB", ZL: "LT", ZR: "RT
 
 /**
  * The steps key as the pause-menu hint names it: the controller chord as the pause menu's own bar labels the pad
- * ("LB+RB"), then the keyboard key ("LB+RB or F6"). `value` is the keybind setting's value, `{ key, pad }`; a chord
- * the value does not give is the mod's own default (L+R).
+ * ("LT+RT"), then the keyboard key ("LT+RT or F6"). `value` is the keybind setting's value, `{ key, pad }`; a chord
+ * the value does not give is the mod's own default (ZL+ZR, the triggers: free on the pause menu, where LB and RB
+ * switch tabs and the sticks' press opens Progress).
  */
-export function stepsKeyHint(value: unknown, defaultPad = "L+R"): string {
+export function stepsKeyHint(value: unknown, defaultPad = "ZL+ZR"): string {
   const v = (isObject(value) ? value : isString(value) ? { key: value } : {}) as { key?: unknown; pad?: unknown };
   const pad = isString(v.pad) && v.pad.trim() !== "" ? v.pad : defaultPad;
   const padText = pad

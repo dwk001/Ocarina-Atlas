@@ -171,9 +171,9 @@ describe('stepsKeyHint', () => {
   })
 
   it("falls back to the mod's own chord, and leaves out a key the player cleared", () => {
-    expect(stepsKeyHint({ key: 'F6', pad: null })).toBe('LB+RB or F6')
+    expect(stepsKeyHint({ key: 'F6', pad: null })).toBe('LT+RT or F6')
     expect(stepsKeyHint({ key: '', pad: 'Minus' })).toBe('View')
-    expect(stepsKeyHint(null)).toBe('LB+RB')
-    expect(stepsKeyHint('F6')).toBe('LB+RB or F6')
+    expect(stepsKeyHint(null)).toBe('LT+RT')
+    expect(stepsKeyHint('F6')).toBe('LT+RT or F6')
   })
 })
