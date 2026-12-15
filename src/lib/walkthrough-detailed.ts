@@ -264,12 +264,70 @@ export const detailedSteps: Readonly<Record<string, readonly DetailedStep[]>> = 
     { text: 'Play the Song of Time in front of the blue block to clear it and climb out into the windmill.' },
   ],
   forest: [
-    { text: 'Cross the Lost Woods toward the Sacred Forest Meadow. Play Saria’s Song for Mido if he blocks the way.', at: { zone: 'lost-woods', at: { x: 0.6, y: 0.08 } } },
-    { text: 'Get past the Moblins in the meadow maze. Step aside when one charges at you.', at: { zone: 'sacred-forest-meadow', at: { x: 0.472, y: 0.6 } } },
-    { text: 'At the top, Sheik teaches you the Minuet of Forest. Hookshot onto the branch above the entrance to reach the temple door.', at: { zone: 'sacred-forest-meadow', at: { x: 0.47, y: 0.06 } } },
-    { text: 'Find the small keys in the entry hall and both courtyards, then move the big blocks to reach the twisted corridors.' },
-    { text: 'Defeat the Stalfos for the Fairy Bow, then shoot the Poe paintings and defeat the four Poe sisters to bring back the elevator.' },
-    { text: 'Push the basement walls around to reach the boss door. Shoot Phantom Ganon when he rides out of a painting, then hit his magic back with your sword.' },
+    {
+      text: 'Cross the Lost Woods toward the Sacred Forest Meadow. Play Saria’s Song for Mido if he blocks the way.', at: { zone: 'lost-woods', at: { x: 0.6, y: 0.08 } },
+      details: [
+        'You need the Hookshot (from Dampé’s race in the Kakariko Graveyard) and the Song of Time before this temple.',
+        'In Kokiri Forest, climb the vines on the slope behind Mido’s house and go into the hollow log. That is the Lost Woods.',
+        'From that entrance take these exits in turn: right, left, right, left, straight ahead, left, right. If you come out back in Kokiri Forest, you took a wrong one; start again from the entrance.',
+        'After the first right, left, right, adult Mido stands in the way. Play Saria’s Song for him and he lets you past.',
+      ],
+    },
+    {
+      text: 'Get past the Moblins in the meadow maze. Step aside when one charges at you.', at: { zone: 'sacred-forest-meadow', at: { x: 0.472, y: 0.6 } },
+      details: [
+        'The last exit brings you to the Sacred Forest Meadow, a maze of hedges.',
+        'Moblins with spears walk the hedge corridors. Stop at each corner and look before you go on. When one charges, step to the side out of its line.',
+        'At the last slope up, a big Moblin with a club sends shockwaves along the ground. Step out of their path, get behind it, and hit it.',
+      ],
+    },
+    {
+      text: 'At the top, Sheik teaches you the Minuet of Forest. Hookshot onto the branch above the entrance to reach the temple door.', at: { zone: 'sacred-forest-meadow', at: { x: 0.47, y: 0.06 } },
+      details: [
+        'At the top of the climb Sheik appears and teaches you the Minuet of Forest. Later you can play it to warp straight here.',
+        'The steps up to the temple are broken. Look up at the tree branch above them and fire the Hookshot at it to pull yourself up. The temple door is behind.',
+      ],
+    },
+    {
+      text: 'Find the small keys in the entry hall and both courtyards, then move the big blocks to reach the twisted corridors.',
+      details: [
+        'First courtyard: kill the Wolfos. Climb the vines on the tree on the right, walk out along its branch and Hookshot to the chest on the other tree. Small key.',
+        'Go past the hanging Skulltula into the main hall (Hookshot kills it fast). Four Poe sisters steal the flames from the four torches. The lift in the middle will not work until all four are back.',
+        'Take the door at the north side up the stairs. Beat the two Stalfos at the far end (hit them just after they land or swing). A chest with a small key appears.',
+        'Back in the main hall, take the door at the north-west. A blue block blocks the way: stand beside it and play the Song of Time to move it.',
+        'In this courtyard, shoot the Skulltulas off the vine wall and climb up its right edge to the door at the top. Kill the Blue Bubble (a flaming skull) inside: the Dungeon Map chest appears.',
+        'Go out the other door onto a high balcony above the next courtyard. Hookshot the target across the gap and step on the switch there. The well in the courtyard drains.',
+        'Drop down, climb into the well and follow the dry passage under the ground to a chest: small key. Climb out at the far end.',
+        'Back in the main hall, use a key on the door up on the west side. In the big block room, climb the ladders and push the block along the arrows painted on the floor, then go round by the side passage and push it into its slot.',
+        'Push the red block all the way in from the side you can now reach, climb onto it, and go through the locked door by the Blue Bubbles.',
+        'The next corridor is twisted round, so you walk on the wall. At the end room a Wallmaster (a big hand) drops from the ceiling where its shadow grows. Run when you see it, or it sends you back to the entrance.',
+      ],
+    },
+    {
+      text: 'Defeat the Stalfos for the Fairy Bow, then shoot the Poe paintings and defeat the four Poe sisters to bring back the elevator.',
+      details: [
+        'Climb the ladder and unlock the door above. A stairway lined with paintings leads down to a room with two Stalfos. Kill them close together, because one that falls gets back up if the other is left standing. The chest that appears holds the Fairy Bow.',
+        'Take the blue-carpet door to a stairway with Poe paintings. Shoot each painting while the ghost shows in it, from a distance (they vanish if you get close).',
+        'Follow the last one down and shoot the Poe sister when she takes shape, then hit her. Her chest holds the Compass. Do the same on the other painting stairway for a small key.',
+        'Shoot the eye above the twisted corridor’s door so it straightens. In the room at its end, kill the Wallmaster, open the big chest for the Boss Key, and drop through the hole in the floor.',
+        'Kill the Bubbles below, go out to the west courtyard ledge. In the side room a Floormaster (a big hand) guards a small key: hit it, then kill the three small hands it splits into before they grow back.',
+        'Shoot the eye again to twist the corridor back, cross it, and go up to the next door. In the room beyond, stand on the turning platform and shoot an arrow through the lit torch at the frozen eye. The fire melts the ice.',
+        'Go through the corridor’s end room and drop through the hole. In the room where the ceiling falls, watch it come down once; the dark tiles on the floor are where it lands. Go left, step on the switch by the right wall, and cross to the exit.',
+        'In the next room, shoot the Poe painting. A block puzzle starts: slide the blocks so they make the Poe’s picture before the timer runs out. Pull the spare blue block out of the way first. Then beat the Poe that appears.',
+        'Go back to the main hall. The last sister appears in the middle and splits into four copies. The real one spins round once. Shoot that one with an arrow. The last torch lights and the lift comes back.',
+      ],
+    },
+    {
+      text: 'Push the basement walls around to reach the boss door. Shoot Phantom Ganon when he rides out of a painting, then hit his magic back with your sword.',
+      details: [
+        'Ride the lift down to the basement. The walls round the basement can be pushed so the whole room turns.',
+        'Push one of the stone slabs sticking out of the wall, always the same way round. After each turn, check the new openings and step on the floor switches in them. There are three switches.',
+        'When all three are pressed, take the tunnel with the blue carpet to the boss door and open it with the Boss Key.',
+        'Phantom Ganon rides his horse out of the paintings round the room. Only one is the real one: it is brighter. Shoot it with an arrow as it comes out.',
+        'Next he floats and throws balls of energy. Swing your sword to hit each ball back at him. Keep hitting it back and forth until he is struck and falls, then run in and slash him.',
+        'When he dies, take the Heart Container and step into the blue light for the Forest Medallion.',
+      ],
+    },
   ],
   fire: [
     {
