@@ -114,6 +114,21 @@ describe('trackerLine', () => {
   it('shows an unknown total before anything is found', () => {
     expect(formatCount(trackerLine(gorons, [], []))).toBe('0/?')
   })
+  it('shows a counter that counts down as how many are left, as the game does', () => {
+    const left: GuideTarget = { ...gorons, countFlag: 'NumberOfCoughtGoron', countKind: 'left' }
+    expect(formatCount(trackerLine(left, found, [], 5, 6))).toBe('5 left')
+    expect(trackerLine(left, found, [], 5, 6).complete).toBe(false)
+    expect(formatCount(trackerLine(left, found, [], 0, 6))).toBe('Done')
+    // A counter never seen above 0 has not started: it is not done.
+    expect(trackerLine(left, found, [], 0, 0).complete).toBe(false)
+    expect(formatCount(trackerLine(left, found, [], 0))).toBe('0 left')
+    // No count read yet: the checks, as before.
+    expect(formatCount(trackerLine(left, found, []))).toBe('1/3')
+  })
+  it('reads the count-down kind from the guide file', () => {
+    const g = parseGuideFile({ ...guide, targets: [{ ...guide.targets[0], countFlag: 'NumberOfCoughtGoron', countKind: 'left' }] })
+    expect(g?.targets[0]?.countKind).toBe('left')
+  })
 })
 
 describe('stepsView', () => {

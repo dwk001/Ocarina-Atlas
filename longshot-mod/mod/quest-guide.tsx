@@ -260,8 +260,16 @@ function readCountFlags(): void {
     if (!target.countFlag) continue;
     try {
       const value = Number(flags.get(target.countFlag));
-      if (Number.isFinite(value) && counts[target.id] !== value) {
-        counts[target.id] = Math.max(0, Math.min(64, Math.round(value)));
+      if (!Number.isFinite(value)) continue;
+      const count = Math.max(0, Math.min(64, Math.round(value)));
+      // The highest the counter was seen at, so a count-down at 0 reads as done only after it was above 0.
+      const peakKey = `${target.id}#peak`;
+      if (count > (counts[peakKey] ?? 0)) {
+        counts[peakKey] = count;
+        changedAny = true;
+      }
+      if (counts[target.id] !== count) {
+        counts[target.id] = count;
         changedAny = true;
       }
     } catch {
@@ -391,7 +399,7 @@ type Line = { label: string; count: string; complete: boolean };
 function trackerLines(): Line[] {
   if (!guide) return [];
   return guide.targets.map((target) => {
-    const line = trackerLine(target, foundFor(target.id, target.scene), guide?.ticks ?? [], counts[target.id]);
+    const line = trackerLine(target, foundFor(target.id, target.scene), guide?.ticks ?? [], counts[target.id], counts[`${target.id}#peak`]);
     return { label: line.label, count: formatCount(line), complete: line.complete };
   });
 }
