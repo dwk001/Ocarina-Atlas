@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest'
+import {
+  actorSummary,
+  isChecked,
+  markerId,
+  matchTargets,
+  parseGuideFile,
+  sceneOf,
+  type GuideTarget,
+} from '../longshot-mod/mod/quest-model.ts'
+
+const gorons: GuideTarget = {
+  id: 'fire-gorons',
+  label: 'Free the captive Gorons',
+  itemName: 'Goron',
+  scene: 'FireTemple',
+  actor: 'Goron',
+  exclude: 'Darunia|Boss|Volvagia|Big|Roll|Shop|Statue',
+  step: 3,
+}
+
+const guide = {
+  version: 1,
+  seq: 4,
+  updatedAt: 1000,
+  active: true,
+  current: { objectiveId: 'fire', title: 'Clear the Fire Temple', chapter: 'Adult', hint: '', stepIndex: 3, stepCount: 6, step: 'Free each Goron' },
+  quests: [
+    { id: 'forest', title: 'Clear the Forest Temple', chapter: 'Adult', done: true, current: false, steps: ['a', 'b'] },
+    { id: 'fire', title: 'Clear the Fire Temple', chapter: 'Adult', done: false, current: true, steps: ['s0', 's1', 's2', 's3', 's4'] },
+    { id: 'water', title: 'Clear the Water Temple', chapter: 'Adult', done: false, current: false, steps: ['w0'] },
+  ],
+  targets: [gorons, { id: 'bad' }],
+  ticks: ['fire-gorons:00000000000000aa', 7],
+  scene: 'FireTemple',
+  zone: 'fire-temple',
+  items: [
+    { id: 'gs-1', cat: 'gs', name: 'Gold Skulltula', x: 1, y: 2, z: 3, done: false },
+    { id: 'hc-1', cat: 'heart', name: 'Piece of Heart', x: 4, y: null, z: 6, done: true },
+    { id: 'rupee', cat: 'rupee', name: 'Rupee', x: 0, y: 0, z: 0, done: false },
+  ],
+}
+
+describe('parseGuideFile', () => {
+  it('reads a good file and drops bad entries', () => {
+    const g = parseGuideFile(guide)
+    expect(g?.quests.map((q) => q.id)).toEqual(['forest', 'fire', 'water'])
+    expect(g?.targets).toHaveLength(1)
+    expect(g?.ticks).toEqual(['fire-gorons:00000000000000aa'])
+    expect(g?.current?.stepIndex).toBe(3)
+    expect(g?.items[1]?.y).toBeNull()
+  })
+  it('refuses a file that is not the guide', () => {
+    expect(parseGuideFile(null)).toBeNull()
+    expect(parseGuideFile({ ...guide, version: 2 })).toBeNull()
+    expect(parseGuideFile({ ...guide, active: 'yes' })).toBeNull()
+  })
+})
+
+describe('sceneOf', () => {
+  it('drops the age from a map name', () => {
+    expect(sceneOf('KokiriForest_Child')).toBe('KokiriForest')
+    expect(sceneOf('FireTemple')).toBe('FireTemple')
+  })
+})
+
+describe('matchTargets', () => {
+  const placements = [
+    { id: '00000000000000BB', actor: 'En_Goron', position: [5, 10, 0] },
+    { id: '00000000000000aa', actor: 'En_Goron', position: { x: 1, y: 0, z: 2 } },
+    { id: '00000000000000cc', actor: 'Darunia_Goron', position: [0, 0, 0] },
+    { id: '00000000000000dd', actor: 'En_Bombf', position: [0, 0, 0] },
+    { id: '00000000000000aa', actor: 'En_Goron', position: [1, 0, 2] },
+    { id: 'zz', actor: 'En_Goron', position: [1, 0, 2] },
+    { id: '00000000000000ee', actor: 'En_Goron', position: 'here' },
+  ]
+  it('keeps the actor it wants, leaves out the excluded ones, and sorts by height', () => {
+    expect(matchTargets(gorons, placements).map((f) => f.key)).toEqual(['00000000000000aa', '00000000000000bb'])
+  })
+  it('finds nothing with a broken pattern', () => {
+    expect(matchTargets({ ...gorons, actor: '(' }, placements)).toEqual([])
+  })
+  it('lists the actor names for the log', () => {
+    expect(actorSummary(placements, /goron/i)).toEqual(['Darunia_Goron', 'En_Goron'])
+  })
+})
+
+describe('isChecked', () => {
+  it('counts a quest item done when the game says so or it was ticked in Atlas', () => {
+    const one = { key: '00000000000000aa', x: 0, y: 0, z: 0, done: false }
+    expect(isChecked(gorons, one, [])).toBe(false)
+    expect(isChecked(gorons, one, ['fire-gorons:00000000000000aa'])).toBe(true)
+    expect(isChecked(gorons, { ...one, done: true }, [])).toBe(true)
+  })
+})
+
+describe('markerId', () => {
+  it('keeps marker ids short', () => {
+    expect(markerId('t', 'x'.repeat(100))).toHaveLength(64)
+  })
+})

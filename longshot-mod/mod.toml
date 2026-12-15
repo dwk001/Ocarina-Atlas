@@ -1,13 +1,36 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "local/atlas-route-guide"
 name = "Atlas Route Guide"
-version = "0.1.0"
+version = "0.2.0"
 license = "AGPL-3.0-or-later"
 api = "0.1"
 runtime = "js"
 # The entry is outside src/, so Ocarina Atlas's writes to src/atlas-route.json do not reload the mod.
 entry = "mod/main.ts"
-permissions = ["state.read", "gfx.world"]
+# state.read and gfx.world draw the route. The rest are the quest guide's: map markers (map.draw), the game's own
+# placements of the quest items (content.read), the found quest items kept for Atlas to read back (storage) and the check-off key (input.read).
+permissions = [
+  "state.read",
+  "gfx.world",
+  "map.draw",
+  "content.read",
+  "storage",
+  "input.read",
+]
 
 [game]
 builds = ["*"]
+
+[[settings]]
+id = "quest_markers"
+type = "toggle"
+label = "Quest item markers"
+help = "Marks each thing the current step asks for (each captive Goron) on the map and the minimap, checked off once done."
+default = true
+
+[[settings]]
+id = "quest_check_key"
+type = "keybind"
+label = "Check off nearest quest item"
+help = "Checks off (or back on) the marked quest item nearest Link, for one the game does not report done by itself."
+default = { key = "F7" }

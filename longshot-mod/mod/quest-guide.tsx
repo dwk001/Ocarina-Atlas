@@ -1,0 +1,370 @@
+/** @jsxImportSource longshot/ui */
+// Atlas Quest Guide: the quest side of the Atlas mod.
+//
+// Ocarina Atlas writes the guide it shows (every quest, its steps, the quest and step it is on, the things to find
+// for that step, and the Atlas items of the area Link is in) to src/atlas-guide.json, and this part of the mod reads
+// it twice a second. From it the mod shows:
+//   - quest item markers: each thing the step asks for (each captive Goron) as a marker on the pause map and the
+//     minimap, checked off once done;
+// The things to find are read from the game's own placements, where the game puts them, and written to the mod's
+// storage so Atlas can show them on its map too. Nothing here writes to the game, its memory or its saves.
+//
+// Nothing here has been seen in a game run yet. What a first run has to confirm is in longshot-mod/README.md.
+
+import * as longshot from "longshot";
+import { NotFoundError } from "longshot";
+import game, * as gameNs from "longshot/game";
+import player from "longshot/player";
+import files from "longshot/files";
+import time from "longshot/time";
+import log from "longshot/log";
+import settings, { changed as settingChanged } from "longshot/settings";
+import { action } from "longshot/input";
+import { read } from "longshot/content";
+import { global as store } from "longshot/storage";
+import { layer, pageAt } from "longshot/map";
+import {
+  ITEM_GAME_ICON,
+  TARGET_ICON,
+  actorSummary,
+  isChecked,
+  markerId,
+  matchTargets,
+  parseGuideFile,
+  sceneOf,
+  type FoundStore,
+  type FoundTarget,
+  type GuideFile,
+  type Placement,
+} from "./quest-model.ts";
+
+const GUIDE_FILE = "src/atlas-guide.json";
+/** Atlas rewrites the guide every few seconds while it is open: past this, its markers and tracker are hidden. */
+const STALE_MS = 30_000;
+/** How near Link has to be to a quest item for the "check off" key to reach it, in metres. */
+const CHECK_REACH = 8;
+
+// ---- What the mod knows ----
+
+let guide: GuideFile | null = null;
+let guideSeenAt = 0;
+let guideUpdatedAt = -1;
+let lastReadError = "";
+let mapName: string | null = null;
+let loading = false;
+/** The quest items found on each map, as Atlas reads them back from the mod's storage. */
+let found: FoundStore = readFound();
+/** The game's own counts of the quest items done, for targets that have one (the carpenters freed). Atlas reads them back. */
+let counts: Record<string, number> = readCounts();
+
+const has = (feature: string): boolean => {
+  try {
+    return longshot.has(feature);
+  } catch {
+    return false;
+  }
+};
+
+const setting = <T,>(id: string, fallback: T): T => {
+  try {
+    const value = settings.get(id) as T | undefined;
+    return value ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const fresh = (): boolean => guide !== null && guide.active && time.now() - guideSeenAt < STALE_MS;
+
+// ---- Storage: the bridge back to Atlas ----
+
+function readFound(): FoundStore {
+  try {
+    const value = store.get("found") as unknown;
+    if (value && typeof value === "object" && "maps" in value) return value as FoundStore;
+  } catch (e) {
+    log.warn(`Atlas Quest Guide: could not read the stored quest items: ${String(e)}`);
+  }
+  return { maps: {} };
+}
+
+function readCounts(): Record<string, number> {
+  try {
+    const value = store.get("counts") as unknown;
+    if (value && typeof value === "object") return value as Record<string, number>;
+  } catch {
+    // none yet
+  }
+  return {};
+}
+
+function saveFound(): void {
+  try {
+    store.set("found", found);
+  } catch (e) {
+    log.warn(`Atlas Quest Guide: could not store the quest items: ${String(e)}`);
+  }
+}
+
+function saveCounts(): void {
+  try {
+    store.set("counts", counts);
+  } catch (e) {
+    log.warn(`Atlas Quest Guide: could not store the counts: ${String(e)}`);
+  }
+}
+
+// ---- Reading Atlas's guide ----
+
+async function readGuide(): Promise<void> {
+  if (loading) return;
+  try {
+    const parsed = parseGuideFile(await files.json(GUIDE_FILE));
+    lastReadError = "";
+    if (!parsed) return;
+    const changedSeq = !guide || parsed.seq !== guide.seq;
+    if (parsed.updatedAt !== guideUpdatedAt) {
+      guideUpdatedAt = parsed.updatedAt;
+      guideSeenAt = time.now();
+    }
+    const targetsChanged = !guide || JSON.stringify(guide.targets) !== JSON.stringify(parsed.targets);
+    guide = parsed;
+    if (targetsChanged && mapName) void findTargets(mapName);
+    if (changedSeq) refresh();
+  } catch (e) {
+    if (e instanceof NotFoundError) {
+      if (guide) {
+        guide = null;
+        refresh();
+      }
+      return;
+    }
+    const msg = String(e);
+    if (msg !== lastReadError) log.warn(`Atlas Quest Guide: could not read ${GUIDE_FILE}: ${msg}`);
+    lastReadError = msg;
+  }
+}
+
+// ---- Finding the quest items in the game's placements ----
+
+const placementsRead = new Map<string, Placement[]>();
+
+async function placementsOf(map: string): Promise<Placement[] | null> {
+  const known = placementsRead.get(map);
+  if (known) return known;
+  try {
+    const list = (await read.placements(map)) as Placement[] | null;
+    if (!list) return null;
+    placementsRead.set(map, list);
+    return list;
+  } catch (e) {
+    log.warn(`Atlas Quest Guide: could not read ${map}'s placements: ${String(e)}`);
+    return null;
+  }
+}
+
+async function findTargets(map: string): Promise<void> {
+  const targets = guide?.targets ?? [];
+  const scene = sceneOf(map);
+  const here = targets.filter((t) => t.scene === scene);
+  if (here.length === 0) return;
+  const placements = await placementsOf(map);
+  if (!placements || mapName !== map) return;
+  const entry = found.maps[map] ?? { targets: {} };
+  for (const target of here) {
+    const before = new Map((entry.targets[target.id] ?? []).map((f) => [f.key, f]));
+    const matched = matchTargets(target, placements).map((f) => ({ ...f, done: before.get(f.key)?.done ?? false }));
+    entry.targets[target.id] = matched;
+    const like = new RegExp(target.itemName.replace(/[^A-Za-z0-9]/g, "") || ".", "i");
+    log.info(
+      `Atlas Quest Guide: ${map}: ${matched.length} ${target.itemName} found for "${target.label}". ` +
+        `Actors like it here: ${actorSummary(placements, like).join(", ") || "none"}.`,
+    );
+  }
+  found.maps[map] = entry;
+  saveFound();
+  refresh();
+}
+
+/** Marks a found quest item done (or not), so the map, the tracker and Atlas all show it. */
+function setDone(targetId: string, key: string, done: boolean): boolean {
+  for (const entry of Object.values(found.maps)) {
+    const item = entry.targets[targetId]?.find((f) => f.key === key);
+    if (item && item.done !== done) {
+      item.done = done;
+      saveFound();
+      refresh();
+      return true;
+    }
+  }
+  return false;
+}
+
+/** The check-off key: the nearest quest item within reach of Link, done or not done again. */
+function checkNearest(): void {
+  const at = player.state()?.position;
+  if (!at || !guide || !mapName) return;
+  let best: { targetId: string; item: FoundTarget; d: number } | null = null;
+  for (const target of guide.targets) {
+    for (const item of found.maps[mapName]?.targets[target.id] ?? []) {
+      const d = Math.hypot(item.x - at.x, item.y - at.y, item.z - at.z);
+      if (d <= CHECK_REACH && (!best || d < best.d)) best = { targetId: target.id, item, d };
+    }
+  }
+  if (best) setDone(best.targetId, best.item.key, !best.item.done);
+}
+
+/** The game's own counters for the targets that have one. */
+function readCountFlags(): void {
+  if (!guide) return;
+  const flags = (gameNs as unknown as { flags?: { get(name: string): number } }).flags;
+  if (!flags) return;
+  let changedAny = false;
+  for (const target of guide.targets) {
+    if (!target.countFlag) continue;
+    try {
+      const value = Number(flags.get(target.countFlag));
+      if (Number.isFinite(value) && counts[target.id] !== value) {
+        counts[target.id] = Math.max(0, Math.min(64, Math.round(value)));
+        changedAny = true;
+      }
+    } catch {
+      // a flag this build does not have: the count comes from the checks alone
+    }
+  }
+  if (changedAny) {
+    saveCounts();
+    refresh();
+  }
+}
+
+// ---- The map markers ----
+
+type Layer = ReturnType<typeof layer>;
+type Marker = {
+  id: string;
+  at: { page: string; pos: { x: number; y: number; z: number } };
+  floor?: number;
+  icon: { file: string } | { game: string };
+  state: "todo" | "done";
+  scale: number;
+};
+let targetLayer: Layer | null = null;
+let filesAllowed = false;
+
+function pointOf(x: number, y: number | null, z: number) {
+  const linkY = player.state()?.position?.y ?? 0;
+  const pos = { x, y: y ?? linkY, z };
+  const page = pageAt(pos);
+  if (!page) return null;
+  return { page: page.page, floor: y === null ? undefined : (page.floor ?? undefined), pos };
+}
+
+function drawMarkers(): void {
+  const show = fresh() && !loading;
+  if (targetLayer) {
+    const markers: Marker[] = [];
+    if (show && setting("quest_markers", true) && guide && mapName) {
+      for (const target of guide.targets) {
+        if (target.scene !== sceneOf(mapName)) continue;
+        for (const item of found.maps[mapName]?.targets[target.id] ?? []) {
+          const at = pointOf(item.x, item.y, item.z);
+          if (!at) continue;
+          markers.push({
+            id: markerId("t", `${target.id}:${item.key}`),
+            at: { page: at.page, pos: at.pos },
+            ...(at.floor === undefined ? {} : { floor: at.floor }),
+            icon: filesAllowed ? { file: TARGET_ICON } : { game: ITEM_GAME_ICON },
+            state: isChecked(target, item, guide.ticks) ? "done" : "todo",
+            scale: 1.2,
+          });
+        }
+      }
+    }
+    setLayer(targetLayer, markers);
+  }
+}
+
+let lastLayerError = "";
+function setLayer(target: Layer, markers: Marker[]): void {
+  try {
+    target.set(markers);
+  } catch (e) {
+    const msg = String(e);
+    if (msg !== lastLayerError) log.warn(`Atlas Quest Guide: the map refused the markers: ${msg}`);
+    lastLayerError = msg;
+  }
+}
+
+// ---- Putting it together ----
+
+function refresh(): void {
+  drawMarkers();
+}
+
+function tryStart(what: string, start: () => void): void {
+  try {
+    start();
+  } catch (e) {
+    log.warn(`Atlas Quest Guide: ${what} is off: ${String(e)}`);
+  }
+}
+
+export async function startQuestGuide(): Promise<void> {
+  filesAllowed = has("map.layer.file");
+
+  tryStart("the map markers", () => {
+    if (!has("map.layer")) throw new Error("this game build has no map layers");
+    targetLayer = layer("atlas-quest-targets", { order: 2 });
+    if (!has("map.layer.minimap")) log.info("Atlas Quest Guide: this build shows the markers on the pause map only, not the minimap.");
+  });
+
+  tryStart("the check-off key", () => {
+    action("quest_check_key").pressed.on(() => checkNearest());
+  });
+
+  tryStart("the settings", () => {
+    for (const id of ["quest_markers"]) {
+      settingChanged.on(id, () => refresh());
+    }
+  });
+
+  await readGuide();
+  time.every(0.5, () => {
+    void readGuide();
+  });
+  let wasFresh = fresh();
+  time.every(2, () => {
+    tryStart("the counters", readCountFlags);
+    // Atlas stopped without clearing its file (or started again): hide or show everything.
+    if (fresh() !== wasFresh) {
+      wasFresh = fresh();
+      refresh();
+    }
+  });
+
+  game.mapLoading.on(() => {
+    loading = true;
+    drawMarkers();
+  });
+  game.mapLoaded.on((e: { map?: string }) => {
+    loading = false;
+    mapName = typeof e?.map === "string" ? e.map : null;
+    if (mapName) void findTargets(mapName);
+    refresh();
+  });
+
+  // A map already loaded when the mod starts (a reload while playing).
+  try {
+    const state = (game as unknown as { state?: () => { map?: string } | null }).state?.();
+    if (state?.map) {
+      mapName = state.map;
+      void findTargets(mapName);
+    }
+  } catch {
+    // the next map load tells the mod where Link is
+  }
+
+  refresh();
+  log.info(`Atlas Quest Guide started. Waiting for Ocarina Atlas to write ${GUIDE_FILE}.`);
+}
