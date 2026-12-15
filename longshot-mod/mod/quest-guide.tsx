@@ -337,7 +337,7 @@ function setLayer(target: Layer, markers: Marker[]): void {
 // ---- The HUD tracker ----
 
 const s = styles({
-  hud: { flexDirection: "column", gap: "$space.1", padding: "$space.3", background: "$shade", borderRadius: "$radius", maxSize: { width: 420 } },
+  hud: { flexDirection: "column", gap: "$space.1", padding: "$space.3", background: "$shade", borderRadius: "$radius", maxSize: { width: 300 } },
   quest: { color: "$accent", fontSize: "$text.body", fontWeight: "bold" },
   step: { color: "$ink", fontSize: "$text.small" },
   line: { flexDirection: "row", gap: "$space.2", alignItems: "center" },
@@ -359,33 +359,34 @@ function trackerLines(): Line[] {
 }
 
 /** Characters a tracker line holds at its widest. The size setting scales the whole tracker, so this holds at any size. */
-const TRACKER_CHARS = 44;
+const TRACKER_CHARS = 32;
 
 /**
- * The tracker: one row a line, each a one-line text, stacked top to bottom. Long text is broken into lines here rather
- * than left to wrap, because the game sizes a wrapping text as one line high and the next row then draws over it.
+ * The tracker, kept small like a quest log's side tracker: the quest's name, then one line an objective with its count
+ * ("Free the captive Gorons 0/9"). The step's own text stays in the steps window and the Quest Guide tab; it shows here
+ * only as one short line, when the step has no objectives to count or the player turns it on. Every line is a one-line
+ * text cut to fit, because the game sizes a wrapping text as one line high and the next row then draws over it.
  */
-function Tracker({ detail }: { detail: boolean }) {
+function Tracker({ showStep }: { showStep: boolean }) {
   const current = guide?.current;
   if (!current) return <Box />;
   const lines = trackerLines();
-  const stepText = current.step ? (detail ? `${current.stepIndex + 1}/${current.stepCount}: ${current.step}` : current.step) : null;
-  const stepLines = stepText ? wrapText(stepText, TRACKER_CHARS, detail ? 3 : 1) : [];
+  const step = current.step && (showStep || lines.length === 0) ? wrapText(current.step, TRACKER_CHARS, 1)[0] : undefined;
   return (
     <Box style={s.hud} density={Math.min(1, Math.max(0.5, setting("tracker_size", 80) / 100))}>
       <Text style={s.quest} maxLines={1}>
-        {wrapText(current.title, TRACKER_CHARS - 6, 1)[0] ?? ""}
+        {wrapText(current.title, TRACKER_CHARS, 1)[0] ?? ""}
       </Text>
-      {stepLines.map((text, i) => (
-        <Text key={`step-${i}`} style={s.step} maxLines={1}>
-          {text}
+      {step ? (
+        <Text style={s.step} maxLines={1}>
+          {step}
         </Text>
-      ))}
+      ) : null}
       {lines.map((line) => (
         <Box key={line.label} style={s.line}>
           <Icon name={line.complete ? "check" : "dot"} style={line.complete ? s.mark : s.bullet} />
           <Text style={line.complete ? s.doneText : s.lineText} maxLines={1}>
-            {wrapText(line.label, TRACKER_CHARS - 10, 1)[0] ?? ""}
+            {wrapText(line.label, TRACKER_CHARS - 6, 1)[0] ?? ""}
           </Text>
           <Text style={s.count} maxLines={1}>
             {line.count}
@@ -401,7 +402,7 @@ let hud: ReturnType<typeof mount> | null = null;
 function drawTracker(): void {
   if (!hud) return;
   const on = setting("tracker", true) && fresh();
-  hud.update(on ? <Tracker detail={setting("tracker_detail", 1) === 1} /> : <Box />);
+  hud.update(on ? <Tracker showStep={setting("tracker_step", false)} /> : <Box />);
 }
 
 // ---- Putting it together ----
@@ -438,7 +439,7 @@ export async function startQuestGuide(): Promise<void> {
   });
 
   tryStart("the settings", () => {
-    for (const id of ["quest_markers", "atlas_items", "hide_collected", "tracker", "tracker_size", "tracker_detail"]) {
+    for (const id of ["quest_markers", "atlas_items", "hide_collected", "tracker", "tracker_size", "tracker_step"]) {
       settingChanged.on(id, () => refresh());
     }
   });

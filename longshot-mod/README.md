@@ -14,8 +14,8 @@ Since 0.2.0 it also has a **quest guide**, from the same walkthrough:
   the same ones on its own map, numbered, with a checklist under the step.
 - **Atlas items on the map**: Atlas's Gold Skulltulas, Pieces of Heart, Heart Containers, beans, fairies and
   bottles for the area Link is in, on the pause map and the minimap, checked off once Atlas has them as collected.
-- **A quest tracker** at the side of the screen: the quest, its next step and counts like
-  "Free the captive Gorons 3/6".
+- **A quest tracker** in a small box at the side of the screen: the quest's name and one line an objective with
+  its count, like "Free the captive Gorons 3/6". The step's full text is in the steps window, not the tracker.
 
 It is the same route Atlas draws on its map in walkthrough mode. The mod only reads the game's state (Link's
 position, the ground's height) and draws its own shapes. It writes nothing to the game, its memory or its saves.
@@ -70,8 +70,8 @@ In the mod's settings page (Mods tab):
 
 - **Quest item markers**, **Atlas items on the map**, **Hide collected items** and **Quest tracker** switch each
   part on or off.
-- **Quest tracker size** (50 to 100%) and **Quest tracker detail** (next step only, or the step number and its full
-  text). Move the tracker on the HUD layout page; the game does not let a HUD element be dragged to a size.
+- **Quest tracker size** (50 to 100%) and **Show the step on the tracker** (off by default; on, it adds one short
+  line with the step under the quest's name). Move the tracker on the HUD layout page; the game does not let a HUD element be dragged to a size.
 - **Check off nearest quest item** (F7) is a key you can bind, a controller button too.
 
 How the pieces talk: Atlas writes `src/atlas-guide.json` here (the quests, their steps, where the walkthrough is,
@@ -131,8 +131,8 @@ in the first run. Atlas on, walkthrough mode on, the map open on the place you a
    (`Atlas Quest Guide: FireTemple: N Goron found`). Open the map: an orange marker for each, and Atlas's map shows
    the same numbered dots. Free one, press F7 beside it: its marker should turn to the done look, and Atlas's
    checklist tick it within a few seconds.
-7. **Tracker.** The tracker should show the quest, its step and the Goron count, and the count go up as you check
-   Gorons off.
+7. **Tracker.** The tracker should be a small box: the quest's name and the Goron count, and the count go up as
+   you check Gorons off.
 8. **Is the loading hang the mod's?** If a load hangs, note where, then try the same load once with the mod off
    (start Longshot normally instead of `mod run`). A hang without the mod is Longshot's.
 

@@ -47,7 +47,7 @@ default = false
 id = "tracker"
 type = "toggle"
 label = "Quest tracker"
-help = "Shows the quest, its next step and what is left to find at the side of the screen. Move it on the HUD layout page."
+help = "Shows the quest and what is left to do, with counts, in a small box at the side of the screen. Move it on the HUD layout page."
 default = true
 
 [[settings]]
@@ -62,12 +62,11 @@ unit = "%"
 default = 80
 
 [[settings]]
-id = "tracker_detail"
-type = "choice"
-label = "Quest tracker detail"
-help = "Next step only keeps it to one line a step; Steps and counts shows the step number and its full text."
-options = ["Next step only", "Steps and counts"]
-default = 1
+id = "tracker_step"
+type = "toggle"
+label = "Show the step on the tracker"
+help = "Adds one short line with the step under the quest's name. Off, the tracker shows the quest and what is left to do, and the step's full text is in the steps window."
+default = false
 
 [[settings]]
 id = "quest_check_key"
