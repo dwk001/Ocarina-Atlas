@@ -7,7 +7,7 @@
 //   - quest item markers: each thing the step asks for (each captive Goron) as a marker on the pause map and the
 //     minimap, checked off once done;
 //   - Atlas items (Gold Skulltulas, Pieces of Heart, Heart Containers, beans, fairies, bottles) on both maps;
-//   - a small quest tracker on the HUD: the quest, its next step and "Free the captive Gorons 3/6";
+//   - a small quest tracker on the HUD: the quest, its next step and "Free the Gorons 3/6";
 // The things to find are read from the game's own placements, where the game puts them, and written to the mod's
 // storage so Atlas can show them on its map too. Nothing here writes to the game, its memory or its saves.
 //
@@ -337,7 +337,7 @@ function setLayer(target: Layer, markers: Marker[]): void {
 // ---- The HUD tracker ----
 
 const s = styles({
-  hud: { flexDirection: "column", gap: "$space.1", padding: "$space.3", background: "$shade", borderRadius: "$radius", maxSize: { width: 300 } },
+  hud: { flexDirection: "column", gap: "$space.1", padding: "$space.3", background: "$shade", borderRadius: "$radius", maxSize: { width: 520 } },
   quest: { color: "$accent", fontSize: "$text.body", fontWeight: "bold" },
   step: { color: "$ink", fontSize: "$text.small" },
   line: { flexDirection: "row", gap: "$space.2", alignItems: "center" },
@@ -359,11 +359,11 @@ function trackerLines(): Line[] {
 }
 
 /** Characters a tracker line holds at its widest. The size setting scales the whole tracker, so this holds at any size. */
-const TRACKER_CHARS = 32;
+const TRACKER_CHARS = 40;
 
 /**
  * The tracker, kept small like a quest log's side tracker: the quest's name, then one line an objective with its count
- * ("Free the captive Gorons 0/9"). The step's own text stays in the steps window and the Quest Guide tab; it shows here
+ * ("Free the Gorons 0/9"). The step's own text stays in the steps window and the Quest Guide tab; it shows here
  * only as one short line, when the step has no objectives to count or the player turns it on. Every line is a one-line
  * text cut to fit, because the game sizes a wrapping text as one line high and the next row then draws over it.
  */

@@ -15,7 +15,7 @@ Since 0.2.0 it also has a **quest guide**, from the same walkthrough:
 - **Atlas items on the map**: Atlas's Gold Skulltulas, Pieces of Heart, Heart Containers, beans, fairies and
   bottles for the area Link is in, on the pause map and the minimap, checked off once Atlas has them as collected.
 - **A quest tracker** in a small box at the side of the screen: the quest's name and one line an objective with
-  its count, like "Free the captive Gorons 3/6". The step's full text is in the steps window, not the tracker.
+  its count, like "Free the Gorons 3/6". The step's full text is in the steps window, not the tracker.
 
 It is the same route Atlas draws on its map in walkthrough mode. The mod only reads the game's state (Link's
 position, the ground's height) and draws its own shapes. It writes nothing to the game, its memory or its saves.

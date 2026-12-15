@@ -12,7 +12,7 @@ export type QuestTarget = {
   objectiveId: string
   /** The detailed step that asks for it, counted from 0. The checklist shows under that step. */
   step: number
-  /** The tracker's line, as in "Free the captive Gorons 3/6". */
+  /** The tracker's line, as in "Free the Gorons 3/6": short, as the tracker's box is small. */
   label: string
   /** What one of them is called in a list: "Goron" gives "Goron 1", "Goron 2"... */
   itemName: string
@@ -33,7 +33,7 @@ export const questTargets: readonly QuestTarget[] = [
     id: 'fire-gorons',
     objectiveId: 'fire',
     step: 3,
-    label: 'Free the captive Gorons',
+    label: 'Free the Gorons',
     itemName: 'Goron',
     scene: 'FireTemple',
     actor: 'Goron',
