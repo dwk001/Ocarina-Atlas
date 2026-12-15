@@ -20,6 +20,7 @@ import { LanguageSelector } from './LanguageSelector'
 import { LichiiStatusPanel } from './LichiiStatusPanel'
 import { Walkthrough } from './Walkthrough'
 import { InGameRouteFeed, WorldRouteOverlay } from './WalkthroughRoute'
+import { InGameQuestFeed } from './WalkthroughQuest'
 import { PeopleControl } from './AtlasPeople'
 import { MapViewport, type MapViewportHandle } from './MapViewport'
 import { LivePlayerPin } from './PlayerPin'
@@ -417,6 +418,7 @@ export function WorldMap() {
         ))}
         <WorldRouteOverlay state={tracker.state} />
         <InGameRouteFeed state={tracker.state} />
+        <InGameQuestFeed state={tracker.state} />
         {hasPlayerPin && (
           <LivePlayerPin
             mode="world"

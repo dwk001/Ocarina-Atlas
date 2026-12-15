@@ -32,6 +32,7 @@ import {
   type RouteFile,
   type XZ,
 } from "./route-geometry.ts";
+import { startQuestGuide } from "./quest-guide.tsx";
 
 // ---- Settings: change here, save, and Longshot reloads the mod. ----
 
@@ -426,6 +427,14 @@ async function start(): Promise<void> {
     `Atlas Route Guide started (${laneModelFailed ? "line lane" : "model lane"}, yaw ${FLIP_YAW ? "flipped" : "as an actor's"}). ` +
       `Waiting for Ocarina Atlas to write ${ROUTE_FILE}.`,
   );
+
+  // The quest guide (markers, tracker, Quest Guide tab, steps window) runs beside the route; a failure in it leaves
+  // the route drawing.
+  try {
+    await startQuestGuide();
+  } catch (e) {
+    log.error(`Atlas Quest Guide could not start: ${String(e)}`);
+  }
 }
 
 void start();

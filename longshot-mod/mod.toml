@@ -1,13 +1,88 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "local/atlas-route-guide"
 name = "Atlas Route Guide"
-version = "0.1.0"
+version = "0.2.0"
 license = "AGPL-3.0-or-later"
 api = "0.1"
 runtime = "js"
 # The entry is outside src/, so Ocarina Atlas's writes to src/atlas-route.json do not reload the mod.
 entry = "mod/main.ts"
-permissions = ["state.read", "gfx.world"]
+# state.read and gfx.world draw the route. The rest are the quest guide's: map markers (map.draw), the game's own
+# placements of the quest items (content.read), the found quest items kept for Atlas to read back (storage), the
+# tracker (ui.hud), the Quest Guide tab and the System button (ui.pausemenu), the steps window (ui.window) and its key
+# (input.read).
+permissions = [
+  "state.read",
+  "gfx.world",
+  "map.draw",
+  "content.read",
+  "storage",
+  "ui.hud",
+  "ui.pausemenu",
+  "ui.window",
+  "input.read",
+]
 
 [game]
 builds = ["*"]
+
+[[settings]]
+id = "quest_markers"
+type = "toggle"
+label = "Quest item markers"
+help = "Marks each thing the current step asks for (each captive Goron) on the map and the minimap, checked off once done."
+default = true
+
+[[settings]]
+id = "atlas_items"
+type = "toggle"
+label = "Atlas items on the map"
+help = "Shows Ocarina Atlas's Gold Skulltulas, Pieces of Heart, Heart Containers, beans, fairies and bottles on the map and the minimap."
+default = true
+
+[[settings]]
+id = "hide_collected"
+type = "toggle"
+label = "Hide collected items"
+help = "Leaves the Atlas items you already have off the map, instead of showing them checked off."
+default = false
+
+[[settings]]
+id = "tracker"
+type = "toggle"
+label = "Quest tracker"
+help = "Shows the quest, its next step and what is left to find at the side of the screen. Move it on the HUD layout page."
+default = true
+
+[[settings]]
+id = "tracker_size"
+type = "slider"
+label = "Quest tracker size"
+help = "How big the quest tracker is drawn."
+min = 50
+max = 100
+step = 5
+unit = "%"
+default = 80
+
+[[settings]]
+id = "tracker_detail"
+type = "choice"
+label = "Quest tracker detail"
+help = "Next step only keeps it to one line a step; Steps and counts shows the step number and its full text."
+options = ["Next step only", "Steps and counts"]
+default = 1
+
+[[settings]]
+id = "quest_steps_key"
+type = "keybind"
+label = "Quest steps window"
+help = "Opens and closes the window with the quest's Atlas steps, the done ones checked off. Left and Right switch quests."
+default = { key = "F6" }
+
+[[settings]]
+id = "quest_check_key"
+type = "keybind"
+label = "Check off nearest quest item"
+help = "Checks off (or back on) the marked quest item nearest Link, for one the game does not report done by itself."
+default = { key = "F7" }

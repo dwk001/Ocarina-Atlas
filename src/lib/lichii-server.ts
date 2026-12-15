@@ -1,6 +1,7 @@
 import type http from 'node:http'
 import path from 'node:path'
 import type { Plugin } from 'vite'
+import { GUIDE_QUEST_PATH, handleGuideQuestRequest } from './guide-quest-server'
 import { GUIDE_ROUTE_PATH, handleGuideRouteRequest } from './guide-route-server'
 import type { LichiiTelemetryState } from './lichii-types'
 import {
@@ -934,6 +935,15 @@ export function handleGuideRouteApiRequest(
   return handleGuideRouteRequest(req, res, pathname, getSafeTelemetryState)
 }
 
+/** Handles the quest feed for the in-game guide mod (`/api/guide/quest`). */
+export function handleGuideQuestApiRequest(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  pathname: string,
+): Promise<boolean> {
+  return handleGuideQuestRequest(req, res, pathname, getSafeTelemetryState)
+}
+
 export function lichiiTelemetryPlugin(): Plugin {
   const registerMiddleware = (middlewares: {
     use: (
@@ -979,6 +989,20 @@ export function lichiiTelemetryPlugin(): Plugin {
 
     middlewares.use(GUIDE_ROUTE_PATH, (req, res, next) => {
       void handleGuideRouteApiRequest(req, res, GUIDE_ROUTE_PATH)
+        .then((handled) => {
+          if (!handled) next()
+        })
+        .catch(() => {
+          if (!res.headersSent) {
+            res.statusCode = 500
+            res.setHeader('Content-Type', 'application/json; charset=utf-8')
+            res.end(JSON.stringify({ error: 'Internal Server Error' }))
+          }
+        })
+    })
+
+    middlewares.use(GUIDE_QUEST_PATH, (req, res, next) => {
+      void handleGuideQuestApiRequest(req, res, GUIDE_QUEST_PATH)
         .then((handled) => {
           if (!handled) next()
         })

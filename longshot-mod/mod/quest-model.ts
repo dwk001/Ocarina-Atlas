@@ -1,0 +1,247 @@
+// The quest guide's pure logic: reading Ocarina Atlas's guide file, picking the quest's targets out of a map's
+// placements, and working out what the tracker, the markers and the steps window show. No game calls here, so the
+// tests can run all of it without Longshot.
+
+export type GuideQuest = { id: string; title: string; chapter: string; done: boolean; current: boolean; steps: string[] };
+
+export type GuideTarget = {
+  id: string;
+  label: string;
+  itemName: string;
+  scene: string;
+  actor: string;
+  exclude?: string;
+  countFlag?: string;
+  expected?: number;
+  step: number;
+};
+
+export type GuideItem = { id: string; cat: string; name: string; x: number; y: number | null; z: number; done: boolean };
+
+export type GuideCurrent = {
+  objectiveId: string;
+  title: string;
+  chapter: string;
+  hint: string;
+  stepIndex: number;
+  stepCount: number;
+  step: string | null;
+};
+
+export type GuideFile = {
+  version: 1;
+  seq: number;
+  updatedAt: number;
+  active: boolean;
+  current: GuideCurrent | null;
+  quests: GuideQuest[];
+  targets: GuideTarget[];
+  ticks: string[];
+  scene: string | null;
+  zone: string | null;
+  items: GuideItem[];
+};
+
+/** One target the mod found in the game's files: its placement id, where it stands, and whether it is done. */
+export type FoundTarget = { key: string; x: number; y: number; z: number; done: boolean };
+
+/** What the mod keeps in its global storage as "found": by map, then by target id. Atlas reads it back. */
+export type FoundStore = { maps: Record<string, { targets: Record<string, FoundTarget[]> }> };
+
+export type Placement = { id: string; actor: string; position: unknown };
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isFinite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const isString = (v: unknown): v is string => typeof v === "string";
+
+/** Reads Atlas's guide file. Anything that does not look right gives null, and the mod keeps what it had. */
+export function parseGuideFile(raw: unknown): GuideFile | null {
+  if (!isObject(raw) || raw.version !== 1 || !isFinite(raw.seq) || !isFinite(raw.updatedAt)) return null;
+  if (typeof raw.active !== "boolean") return null;
+  const quests: GuideQuest[] = [];
+  for (const q of Array.isArray(raw.quests) ? raw.quests.slice(0, 400) : []) {
+    if (!isObject(q) || !isString(q.id) || !isString(q.title) || !isString(q.chapter)) continue;
+    const steps = Array.isArray(q.steps) ? q.steps.filter(isString).slice(0, 60) : [];
+    quests.push({ id: q.id, title: q.title, chapter: q.chapter, done: q.done === true, current: q.current === true, steps });
+  }
+  const targets: GuideTarget[] = [];
+  for (const t of Array.isArray(raw.targets) ? raw.targets.slice(0, 16) : []) {
+    if (!isObject(t) || !isString(t.id) || !isString(t.label) || !isString(t.itemName)) continue;
+    if (!isString(t.scene) || !isString(t.actor) || !isFinite(t.step)) continue;
+    targets.push({
+      id: t.id,
+      label: t.label,
+      itemName: t.itemName,
+      scene: t.scene,
+      actor: t.actor,
+      exclude: isString(t.exclude) ? t.exclude : undefined,
+      countFlag: isString(t.countFlag) ? t.countFlag : undefined,
+      expected: isFinite(t.expected) ? t.expected : undefined,
+      step: t.step,
+    });
+  }
+  const items: GuideItem[] = [];
+  for (const i of Array.isArray(raw.items) ? raw.items.slice(0, 400) : []) {
+    if (!isObject(i) || !isString(i.id) || !isString(i.cat) || !isString(i.name) || !isFinite(i.x) || !isFinite(i.z)) continue;
+    items.push({ id: i.id, cat: i.cat, name: i.name, x: i.x, y: isFinite(i.y) ? i.y : null, z: i.z, done: i.done === true });
+  }
+  let current: GuideCurrent | null = null;
+  const c = raw.current;
+  if (isObject(c) && isString(c.objectiveId) && isString(c.title) && isFinite(c.stepIndex) && isFinite(c.stepCount)) {
+    current = {
+      objectiveId: c.objectiveId,
+      title: c.title,
+      chapter: isString(c.chapter) ? c.chapter : "",
+      hint: isString(c.hint) ? c.hint : "",
+      stepIndex: c.stepIndex,
+      stepCount: c.stepCount,
+      step: isString(c.step) ? c.step : null,
+    };
+  }
+  return {
+    version: 1,
+    seq: raw.seq,
+    updatedAt: raw.updatedAt,
+    active: raw.active,
+    current,
+    quests,
+    targets,
+    ticks: Array.isArray(raw.ticks) ? raw.ticks.filter(isString).slice(0, 256) : [],
+    scene: isString(raw.scene) ? raw.scene : null,
+    zone: isString(raw.zone) ? raw.zone : null,
+    items,
+  };
+}
+
+/** The scene a Longshot map name is part of: `KokiriForest_Child` and `KokiriForest_Adult` are both `KokiriForest`. */
+export function sceneOf(map: string): string {
+  return map.replace(/_(Child|Adult)$/, "");
+}
+
+function regex(source: string | undefined): RegExp | null {
+  if (!source) return null;
+  try {
+    return new RegExp(source, "i");
+  } catch {
+    return null;
+  }
+}
+
+export function positionOf(value: unknown): { x: number; y: number; z: number } | null {
+  if (Array.isArray(value) && value.length === 3 && value.every(isFinite)) return { x: value[0], y: value[1], z: value[2] };
+  if (isObject(value) && isFinite(value.x) && isFinite(value.y) && isFinite(value.z)) return { x: value.x, y: value.y, z: value.z };
+  return null;
+}
+
+/**
+ * The placements that are this target's, in a stable order (by height, then x, then z), so "Goron 3" is the same Goron
+ * on every visit. The ids are kept as the game gives them (16 hex digits).
+ */
+export function matchTargets(target: GuideTarget, placements: readonly Placement[]): FoundTarget[] {
+  const want = regex(target.actor);
+  if (!want) return [];
+  const not = regex(target.exclude);
+  const out: FoundTarget[] = [];
+  const seen = new Set<string>();
+  for (const p of placements) {
+    if (!isString(p.id) || !isString(p.actor) || !want.test(p.actor) || (not?.test(p.actor) ?? false)) continue;
+    const at = positionOf(p.position);
+    const key = p.id.toLowerCase().replace(/^0x/, "");
+    if (!at || !/^[0-9a-f]{1,16}$/.test(key) || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ key, x: round(at.x), y: round(at.y), z: round(at.z), done: false });
+  }
+  out.sort((a, b) => a.y - b.y || a.x - b.x || a.z - b.z);
+  return out.slice(0, 64);
+}
+
+const round = (n: number) => Math.round(n * 100) / 100;
+
+/** The actor names a map has, for the log, so a wrong guess at a target's actor can be put right after one visit. */
+export function actorSummary(placements: readonly Placement[], like: RegExp): string[] {
+  const names = new Set<string>();
+  for (const p of placements) if (isString(p.actor) && like.test(p.actor)) names.add(p.actor);
+  return [...names].sort().slice(0, 40);
+}
+
+/** A target is checked off when the game says it is done, or the player ticked it in Atlas. */
+export function isChecked(target: GuideTarget, found: FoundTarget, ticks: readonly string[]): boolean {
+  return found.done || ticks.includes(`${target.id}:${found.key}`);
+}
+
+export type TrackerLine = { label: string; done: number; total: number | null; complete: boolean };
+
+/** One line a target: "Free the captive Gorons", 3 of 6. The total is the known one, else how many were found. */
+export function trackerLine(target: GuideTarget, found: readonly FoundTarget[], ticks: readonly string[], counted?: number): TrackerLine {
+  const checked = found.filter((f) => isChecked(target, f, ticks)).length;
+  const done = Math.max(checked, counted ?? 0);
+  const total = target.expected ?? (found.length > 0 ? found.length : null);
+  return { label: target.label, done, total, complete: total !== null && done >= total };
+}
+
+export function formatCount(line: TrackerLine): string {
+  return line.total === null ? `${line.done}` : `${line.done}/${line.total}`;
+}
+
+export type StepView = { index: number; text: string; state: "done" | "current" | "todo" };
+
+/**
+ * A quest's steps as the steps window shows them: done ones crossed off. In the quest Atlas is on, the steps before
+ * Atlas's current step are done; a quest Atlas has passed is done whole; a later one has none done.
+ */
+export function stepsView(quest: GuideQuest, current: GuideCurrent | null): StepView[] {
+  return quest.steps.map((text, index) => {
+    if (quest.done) return { index, text, state: "done" };
+    if (quest.current && current && current.objectiveId === quest.id) {
+      return { index, text, state: index < current.stepIndex ? "done" : index === current.stepIndex ? "current" : "todo" };
+    }
+    return { index, text, state: "todo" };
+  });
+}
+
+/** Which quest the steps window opens on: the one Atlas is on, else the first not done. */
+export function startQuestIndex(quests: readonly GuideQuest[]): number {
+  const current = quests.findIndex((q) => q.current);
+  if (current >= 0) return current;
+  const open = quests.findIndex((q) => !q.done);
+  return open >= 0 ? open : 0;
+}
+
+/** Steps through the quests, wrapping at either end. */
+export function stepQuest(index: number, by: number, count: number): number {
+  if (count <= 0) return 0;
+  return (((index + by) % count) + count) % count;
+}
+
+/** The game map icon each kind of Atlas item is drawn with, when its own PNG cannot be used. */
+export const ITEM_GAME_ICON = "MapIconTreasure_00";
+
+/** The PNG each kind of Atlas item is drawn with (in images/). Kinds not here are not drawn on the minimap. */
+export const ITEM_ICONS: Record<string, string> = {
+  gs: "images/item-skulltula.png",
+  heart: "images/item-heart.png",
+  container: "images/item-container.png",
+  bean: "images/item-bean.png",
+  fairy: "images/item-fairy.png",
+  bottle: "images/item-bottle.png",
+};
+
+export const TARGET_ICON = "images/quest-target.png";
+
+/** The settings that pick which kinds of item go on the map. */
+export type ItemFilter = { hideCollected: boolean };
+
+export type ItemMarkerSpec = { id: string; cat: string; name: string; x: number; y: number | null; z: number; done: boolean };
+
+/** The Atlas items to draw: the kinds with an icon, the collected ones left out when the player asked. */
+export function itemMarkers(items: readonly GuideItem[], filter: ItemFilter): ItemMarkerSpec[] {
+  return items
+    .filter((item) => item.cat in ITEM_ICONS && !(filter.hideCollected && item.done))
+    .slice(0, 200)
+    .map((item) => ({ id: item.id, cat: item.cat, name: item.name, x: item.x, y: item.y, z: item.z, done: item.done }));
+}
+
+/** A marker id has to be 1 to 64 bytes, unique in its layer. */
+export function markerId(prefix: string, id: string): string {
+  return `${prefix}:${id}`.slice(0, 64);
+}

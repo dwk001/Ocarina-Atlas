@@ -1,6 +1,7 @@
 // Makes the route guide's pictures and its lane model, with nothing but Node itself:
 //   node longshot-mod/tools/build-assets.mjs
-// Writes images/chevrons-right.png, images/chevrons-left.png, images/target.png and models/lane.glb.
+// Writes images/chevrons-right.png, images/chevrons-left.png, images/target.png, the map markers' pictures
+// (images/quest-target.png, images/item-*.png) and models/lane.glb.
 // The files are committed, so this only needs running again to change how they look.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -239,6 +240,32 @@ function laneGlb(width, length, texture) {
   return Buffer.concat([header, jsonHead, json, binHead, bin])
 }
 
+/**
+ * A map marker's picture: a disc in one colour with a white ring, and with `dot` a white centre (the quest items,
+ * so they stand out from the Atlas items). The game puts its own tick over a done one.
+ */
+function marker(rgb, dot) {
+  const S = 64
+  const px = new Uint8ClampedArray(S * S * 4)
+  const c = (S - 1) / 2
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const r = Math.hypot(x - c, y - c)
+      const disc = 1 - smooth(26, 28.5, r)
+      if (disc <= 0) continue
+      const ring = 1 - smooth(2.5, 4, Math.abs(r - 24))
+      const centre = dot ? 1 - smooth(7, 9, r) : 0
+      const w = Math.max(ring, centre)
+      const o = (y * S + x) * 4
+      px[o] = rgb[0] + (255 - rgb[0]) * w
+      px[o + 1] = rgb[1] + (255 - rgb[1]) * w
+      px[o + 2] = rgb[2] + (255 - rgb[2]) * w
+      px[o + 3] = 255 * disc
+    }
+  }
+  return png(S, S, px)
+}
+
 function write(rel, data) {
   const file = join(root, rel)
   mkdirSync(dirname(file), { recursive: true })
@@ -249,5 +276,12 @@ function write(rel, data) {
 write('images/chevrons-right.png', chevrons(false))
 write('images/chevrons-left.png', chevrons(true))
 write('images/target.png', target())
+write('images/quest-target.png', marker([255, 140, 26], true))
+write('images/item-skulltula.png', marker([214, 170, 40], false))
+write('images/item-heart.png', marker([226, 64, 82], false))
+write('images/item-container.png', marker([160, 30, 60], false))
+write('images/item-bean.png', marker([92, 170, 60], false))
+write('images/item-fairy.png', marker([226, 120, 200], false))
+write('images/item-bottle.png', marker([70, 150, 230], false))
 // 1 m wide, 0.5 m long: the mod lays one every 0.5 m, end to end. Short, so a tile on a slope stays near the ground.
 write('models/lane.glb', laneGlb(1.0, 0.5, laneTexture()))
