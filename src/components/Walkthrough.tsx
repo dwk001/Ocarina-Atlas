@@ -12,6 +12,7 @@ import { WalkthroughDetours } from './WalkthroughDetours'
 import { GuideArticle, useGuideEntryId } from './WalkthroughWiki'
 import { lostWoodsDirectionParts } from '../lib/walkthrough-lost-woods'
 import { GuideRoute } from './WalkthroughRoute'
+import { QuestMarkersToggle, QuestTargetList } from './WalkthroughQuest'
 
 export { enabledSlot }
 
@@ -70,17 +71,20 @@ function Guide({ state, viewedZone, entryId }: { state: LichiiTelemetryState; vi
       <div aria-live="polite">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-semibold text-[#e8c04a]">{t('walkthrough.mainStory')}</p>
-          <button
-            type="button"
-            aria-pressed={guide.detailed}
-            onClick={() => write(detailedSlot, !guide.detailed)}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium focus-visible:outline focus-visible:outline-[#e8c04a] ${
-              guide.detailed ? 'border-moss/60 bg-moss/15 text-parchment-50' : 'border-ink-600 text-parchment-300 hover:border-parchment-400 hover:text-parchment-50'
-            }`}
-          >
-            <ListOrdered size={12} aria-hidden className={guide.detailed ? 'text-moss' : ''} />
-            {t('walkthrough.detailed')}
-          </button>
+          <div className="flex flex-wrap justify-end gap-1">
+            <QuestMarkersToggle />
+            <button
+              type="button"
+              aria-pressed={guide.detailed}
+              onClick={() => write(detailedSlot, !guide.detailed)}
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium focus-visible:outline focus-visible:outline-[#e8c04a] ${
+                guide.detailed ? 'border-moss/60 bg-moss/15 text-parchment-50' : 'border-ink-600 text-parchment-300 hover:border-parchment-400 hover:text-parchment-50'
+              }`}
+            >
+              <ListOrdered size={12} aria-hidden className={guide.detailed ? 'text-moss' : ''} />
+              {t('walkthrough.detailed')}
+            </button>
+          </div>
         </div>
         {next ? (
           <>
@@ -105,6 +109,7 @@ function Guide({ state, viewedZone, entryId }: { state: LichiiTelemetryState; vi
           {currentZone === 'lost-woods' && state.mapId === 'principal' && lostWoodsTarget && (
             <LostWoodsHint target={lostWoodsTarget} />
           )}
+          <QuestTargetList guide={guide} />
           {guide.detailed && guide.steps.length > 0 ? (
             <DetailedSteps guide={guide} />
           ) : (

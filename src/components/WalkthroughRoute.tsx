@@ -380,12 +380,12 @@ export function InGameRouteFeed({ state }: { state: LichiiTelemetryState }) {
     }
   }
   const body = JSON.stringify(payload)
-  useRouteFeedPoster(body, payload.active)
+  useFeedPoster('/api/guide/route', body, payload.active)
   return null
 }
 
-/** Posts the newest route body, at most once a second, and again every few seconds while active. */
-function useRouteFeedPoster(body: string, active: boolean) {
+/** Posts the newest body to `url`, at most once a second, and again every few seconds while active. */
+export function useFeedPoster(url: string, body: string, active: boolean) {
   const sent = useRef({ latest: body, active, body: '', at: 0 })
   sent.current.latest = body
   sent.current.active = active
@@ -400,7 +400,7 @@ function useRouteFeedPoster(body: string, active: boolean) {
       if (!due) return
       s.body = s.latest
       s.at = now
-      void fetch('/api/guide/route', {
+      void fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: s.latest,
@@ -409,5 +409,5 @@ function useRouteFeedPoster(body: string, active: boolean) {
     tick()
     const timer = setInterval(tick, 250)
     return () => clearInterval(timer)
-  }, [])
+  }, [url])
 }

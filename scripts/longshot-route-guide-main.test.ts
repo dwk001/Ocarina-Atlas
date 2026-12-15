@@ -33,6 +33,7 @@ function shape(kind: string, at: V, opts: Record<string, unknown> = {}): unknown
   }
 }
 
+vi.mock('../longshot-mod/mod/quest-guide.tsx', () => ({ startQuestGuide: async () => {} }))
 vi.mock('longshot', () => ({ NotFoundError: class NotFoundError extends Error {} }))
 vi.mock('longshot/game', () => ({
   default: {

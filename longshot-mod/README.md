@@ -7,6 +7,12 @@ Draws Ocarina Atlas's walkthrough route inside the game, the way a driver-assist
   the turn comes near;
 - a **pin with the destination's name** (the exit or the walkthrough's next spot) where the route ends.
 
+Since 0.2.0 it also has a **quest guide**, from the same walkthrough:
+
+- **Quest item markers**: each thing the current step asks for (each captive Goron in the Fire Temple, each
+  carpenter in Gerudo Fortress) as a marker on the pause map and the minimap, checked off once done. Atlas shows
+  the same ones on its own map, numbered, with a checklist under the step.
+
 It is the same route Atlas draws on its map in walkthrough mode. The mod only reads the game's state (Link's
 position, the ground's height) and draws its own shapes. It writes nothing to the game, its memory or its saves.
 
@@ -47,10 +53,35 @@ Link is more than 25 m from the route, and for a moment after each map load.
    Longshot.exe mod run "C:\path\to\Ocarina-Atlas\longshot-mod"
    ```
 
-   Longshot asks once for the mod's two permissions: reading the game's state, and drawing in the world.
+   Longshot asks once for the mod's permissions: reading the game's state, drawing in the world, and, for the quest
+   guide, drawing on the map, reading the game's placements, keeping its own data, and a key. If the map markers do not show the first time, restart the game once: the map makes room for a mod's
+   markers only when a mod that draws on it is running as the game starts.
 
 3. In Atlas, turn on walkthrough mode for your save and open the map of the place you are in. When Atlas draws its
    route there, the lane shows in the game.
+
+## The quest guide's settings
+
+In the mod's settings page (Mods tab):
+
+- **Quest item markers** switches the markers on or off.
+- **Check off nearest quest item** (F7) is a key you can bind, a controller button too.
+
+How the pieces talk: Atlas writes `src/atlas-guide.json` here (the quests, their steps, where the walkthrough is,
+and the quest items to find), as it writes the route. The mod reads the game's own
+placements to find the quest items, and keeps what it found in its Longshot storage
+(`%APPDATA%\Longshot\modstore\global\local~atlas-route-guide.json` with the launcher on Windows). Atlas reads that
+file back to put the same items on its map; set `OCARINA_ATLAS_MODSTORE_DIR` to the `modstore` folder if yours is
+elsewhere.
+
+What is approximate or not possible:
+
+- **Which actors are the quest items is a guess** until a game run confirms it (the Gorons by an actor name with
+  "Goron" in it, leaving out Darunia and the shop Goron). The log names what it found on each map, on a line
+  starting `Atlas Quest Guide: FireTemple:`, and the actor names like it, so a wrong guess can be fixed in
+  `src/lib/quest-targets.ts`.
+- **When a quest item is done.** The game has a counter for the carpenters, which the mod reads. For the Gorons it
+  has none the mod knows of: tick one in Atlas's checklist, or stand by it and press F7.
 
 ## Checking it on the first run
 
@@ -87,15 +118,22 @@ in the first run. Atlas on, walkthrough mode on, the map open on the place you a
    destination's name above it.
 5. **Doors and loads.** Go through a door or a loading zone with the lane showing. Everything should vanish during
    the load and come back about three seconds after, with the new place's route.
-6. **Is the loading hang the mod's?** If a load hangs, note where, then try the same load once with the mod off
+6. **Quest items.** In the Fire Temple, on the step that frees the Gorons, the log should name the Gorons found
+   (`Atlas Quest Guide: FireTemple: N Goron found`). Open the map: an orange marker for each, and Atlas's map shows
+   the same numbered dots. Free one, press F7 beside it: its marker should turn to the done look, and Atlas's
+   checklist tick it within a few seconds.
+7. **Is the loading hang the mod's?** If a load hangs, note where, then try the same load once with the mod off
    (start Longshot normally instead of `mod run`). A hang without the mod is Longshot's.
 
 ## Files
 
 - `mod.toml`: the manifest.
-- `mod/main.ts`: reads the route and draws it.
+- `mod/main.ts`: reads the route and draws it, and starts the quest guide.
+- `mod/quest-guide.tsx`: the quest guide (map markers); `mod/quest-model.ts`
+  its logic with no game calls. Their tests are `scripts/longshot-quest-model.test.ts` and
+  `scripts/longshot-quest-guide.test.ts`.
 - `mod/route-geometry.ts`: the geometry (nearest point, lane tiles, turns), with no game calls; its tests are
   `scripts/longshot-route-geometry.test.ts` in Atlas, and `scripts/longshot-route-guide-main.test.ts` runs
   `main.ts` against a stand-in for the game.
 - `models/lane.glb`, `images/*.png`: the lane tile and the pictures, made by `node tools/build-assets.mjs`.
-- `src/atlas-route.json`: written by Atlas while it runs; not committed.
+- `src/atlas-route.json`, `src/atlas-guide.json`: written by Atlas while it runs; not committed.
