@@ -12,6 +12,8 @@ Since 0.2.0 it also has a **quest guide**, from the same walkthrough:
 - **Quest item markers**: each thing the current step asks for (each captive Goron in the Fire Temple, each
   carpenter in Gerudo Fortress) as a marker on the pause map and the minimap, checked off once done. Atlas shows
   the same ones on its own map, numbered, with a checklist under the step.
+- **Atlas items on the map**: Atlas's Gold Skulltulas, Pieces of Heart, Heart Containers, beans, fairies and
+  bottles for the area Link is in, on the pause map and the minimap, checked off once Atlas has them as collected.
 
 It is the same route Atlas draws on its map in walkthrough mode. The mod only reads the game's state (Link's
 position, the ground's height) and draws its own shapes. It writes nothing to the game, its memory or its saves.
@@ -64,11 +66,12 @@ Link is more than 25 m from the route, and for a moment after each map load.
 
 In the mod's settings page (Mods tab):
 
-- **Quest item markers** switches the markers on or off.
+- **Quest item markers**, **Atlas items on the map** and **Hide collected items** switch each
+  part on or off.
 - **Check off nearest quest item** (F7) is a key you can bind, a controller button too.
 
 How the pieces talk: Atlas writes `src/atlas-guide.json` here (the quests, their steps, where the walkthrough is,
-and the quest items to find), as it writes the route. The mod reads the game's own
+the quest items to find and the area's Atlas items), as it writes the route. The mod reads the game's own
 placements to find the quest items, and keeps what it found in its Longshot storage
 (`%APPDATA%\Longshot\modstore\global\local~atlas-route-guide.json` with the launcher on Windows). Atlas reads that
 file back to put the same items on its map; set `OCARINA_ATLAS_MODSTORE_DIR` to the `modstore` folder if yours is
@@ -82,6 +85,8 @@ What is approximate or not possible:
   `src/lib/quest-targets.ts`.
 - **When a quest item is done.** The game has a counter for the carpenters, which the mod reads. For the Gorons it
   has none the mod knows of: tick one in Atlas's checklist, or stand by it and press F7.
+- **Atlas items' places** are Atlas's map pins turned into the game's metres, so they can be a little off the
+  game's own spot; in a dungeon they are put on the floor Atlas has them on.
 
 ## Checking it on the first run
 

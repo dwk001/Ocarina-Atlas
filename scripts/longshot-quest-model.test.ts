@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   actorSummary,
   isChecked,
+  itemMarkers,
   markerId,
   matchTargets,
   parseGuideFile,
@@ -94,7 +95,12 @@ describe('isChecked', () => {
   })
 })
 
-describe('markerId', () => {
+describe('itemMarkers', () => {
+  const g = parseGuideFile(guide)!
+  it('draws the kinds with an icon and can hide collected ones', () => {
+    expect(itemMarkers(g.items, { hideCollected: false }).map((i) => i.id)).toEqual(['gs-1', 'hc-1'])
+    expect(itemMarkers(g.items, { hideCollected: true }).map((i) => i.id)).toEqual(['gs-1'])
+  })
   it('keeps marker ids short', () => {
     expect(markerId('t', 'x'.repeat(100))).toHaveLength(64)
   })

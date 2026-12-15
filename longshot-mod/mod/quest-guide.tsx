@@ -6,6 +6,7 @@
 // it twice a second. From it the mod shows:
 //   - quest item markers: each thing the step asks for (each captive Goron) as a marker on the pause map and the
 //     minimap, checked off once done;
+//   - Atlas items (Gold Skulltulas, Pieces of Heart, Heart Containers, beans, fairies, bottles) on both maps;
 // The things to find are read from the game's own placements, where the game puts them, and written to the mod's
 // storage so Atlas can show them on its map too. Nothing here writes to the game, its memory or its saves.
 //
@@ -25,9 +26,11 @@ import { global as store } from "longshot/storage";
 import { layer, pageAt } from "longshot/map";
 import {
   ITEM_GAME_ICON,
+  ITEM_ICONS,
   TARGET_ICON,
   actorSummary,
   isChecked,
+  itemMarkers,
   markerId,
   matchTargets,
   parseGuideFile,
@@ -250,6 +253,7 @@ type Marker = {
   scale: number;
 };
 let targetLayer: Layer | null = null;
+let itemLayer: Layer | null = null;
 let filesAllowed = false;
 
 function pointOf(x: number, y: number | null, z: number) {
@@ -282,6 +286,25 @@ function drawMarkers(): void {
       }
     }
     setLayer(targetLayer, markers);
+  }
+  if (itemLayer) {
+    const markers: Marker[] = [];
+    if (show && setting("atlas_items", true) && guide) {
+      for (const item of itemMarkers(guide.items, { hideCollected: setting("hide_collected", false) })) {
+        const at = pointOf(item.x, item.y, item.z);
+        if (!at) continue;
+        const file = ITEM_ICONS[item.cat];
+        markers.push({
+          id: markerId("i", item.id),
+          at: { page: at.page, pos: at.pos },
+          ...(at.floor === undefined ? {} : { floor: at.floor }),
+          icon: filesAllowed && file ? { file } : { game: ITEM_GAME_ICON },
+          state: item.done ? "done" : "todo",
+          scale: 0.8,
+        });
+      }
+    }
+    setLayer(itemLayer, markers);
   }
 }
 
@@ -316,6 +339,7 @@ export async function startQuestGuide(): Promise<void> {
   tryStart("the map markers", () => {
     if (!has("map.layer")) throw new Error("this game build has no map layers");
     targetLayer = layer("atlas-quest-targets", { order: 2 });
+    itemLayer = layer("atlas-items", { order: 1 });
     if (!has("map.layer.minimap")) log.info("Atlas Quest Guide: this build shows the markers on the pause map only, not the minimap.");
   });
 
@@ -324,7 +348,7 @@ export async function startQuestGuide(): Promise<void> {
   });
 
   tryStart("the settings", () => {
-    for (const id of ["quest_markers"]) {
+    for (const id of ["quest_markers", "atlas_items", "hide_collected"]) {
       settingChanged.on(id, () => refresh());
     }
   });

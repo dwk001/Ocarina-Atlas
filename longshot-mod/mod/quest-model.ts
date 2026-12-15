@@ -169,10 +169,33 @@ export function isChecked(target: GuideTarget, found: FoundTarget, ticks: readon
   return found.done || ticks.includes(`${target.id}:${found.key}`);
 }
 
-/** The game map icon a marker is drawn with, when its own PNG cannot be used. */
+/** The game map icon each kind of Atlas item is drawn with, when its own PNG cannot be used. */
 export const ITEM_GAME_ICON = "MapIconTreasure_00";
 
+/** The PNG each kind of Atlas item is drawn with (in images/). Kinds not here are not drawn on the minimap. */
+export const ITEM_ICONS: Record<string, string> = {
+  gs: "images/item-skulltula.png",
+  heart: "images/item-heart.png",
+  container: "images/item-container.png",
+  bean: "images/item-bean.png",
+  fairy: "images/item-fairy.png",
+  bottle: "images/item-bottle.png",
+};
+
 export const TARGET_ICON = "images/quest-target.png";
+
+/** The settings that pick which kinds of item go on the map. */
+export type ItemFilter = { hideCollected: boolean };
+
+export type ItemMarkerSpec = { id: string; cat: string; name: string; x: number; y: number | null; z: number; done: boolean };
+
+/** The Atlas items to draw: the kinds with an icon, the collected ones left out when the player asked. */
+export function itemMarkers(items: readonly GuideItem[], filter: ItemFilter): ItemMarkerSpec[] {
+  return items
+    .filter((item) => item.cat in ITEM_ICONS && !(filter.hideCollected && item.done))
+    .slice(0, 200)
+    .map((item) => ({ id: item.id, cat: item.cat, name: item.name, x: item.x, y: item.y, z: item.z, done: item.done }));
+}
 
 /** A marker id has to be 1 to 64 bytes, unique in its layer. */
 export function markerId(prefix: string, id: string): string {

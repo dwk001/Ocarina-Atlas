@@ -29,6 +29,20 @@ help = "Marks each thing the current step asks for (each captive Goron) on the m
 default = true
 
 [[settings]]
+id = "atlas_items"
+type = "toggle"
+label = "Atlas items on the map"
+help = "Shows Ocarina Atlas's Gold Skulltulas, Pieces of Heart, Heart Containers, beans, fairies and bottles on the map and the minimap."
+default = true
+
+[[settings]]
+id = "hide_collected"
+type = "toggle"
+label = "Hide collected items"
+help = "Leaves the Atlas items you already have off the map, instead of showing them checked off."
+default = false
+
+[[settings]]
 id = "quest_check_key"
 type = "keybind"
 label = "Check off nearest quest item"
