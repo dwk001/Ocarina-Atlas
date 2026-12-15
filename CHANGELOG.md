@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- **In-game route guide for Longshot (experimental):** While walkthrough mode is on and the game is live, Atlas can hand the route it draws on the map to a new Longshot script mod (`longshot-mod/`), which paints it in the game as a blue lane on the ground with glowing `>>>` chevrons at turns and a pin at the destination. Atlas converts the route to the game's coordinates (`unprojectFromPlaceMap`), serves it at `/api/guide/route`, and writes `longshot-mod/src/atlas-route.json` only when `OCARINA_ATLAS_ROUTE_MOD_DIR` points at a folder holding the mod's `mod.toml`. Nothing is written to the game, its memory or its saves. Needs a Longshot build with the script mod API; not yet seen in a game run.
+
 ## [3.0.0] - 2026-12-13
 
 ### Added

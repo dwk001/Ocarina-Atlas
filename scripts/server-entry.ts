@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   closeLichiiRpc,
   getLichiiTelemetryState,
+  handleGuideRouteApiRequest,
   handleLichiiStreamRequest,
   handleSaveSlotApiRequest,
   sanitizeTelemetryStateForRequest,
@@ -19,6 +20,7 @@ import {
   parseServerConfig,
   sanitizeHostHeader,
 } from '../src/lib/server-network'
+import { clearGuideRouteFeed } from '../src/lib/guide-route-server'
 import { handleSyncApiRequest } from '../src/lib/sync-server'
 import type { LichiiTelemetryState } from '../src/lib/lichii-types'
 
@@ -372,6 +374,10 @@ async function main(): Promise<void> {
       return
     }
 
+    if (await handleGuideRouteApiRequest(req, res, requestUrl.pathname)) {
+      return
+    }
+
     if (requestUrl.pathname === '/api/lichii/state' && (method === 'GET' || method === 'HEAD')) {
       await handleTelemetryApi(method, req, res)
       return
@@ -438,6 +444,8 @@ async function main(): Promise<void> {
     if (shuttingDown) return
     shuttingDown = true
     closeLichiiRpc()
+    // Tell the in-game guide mod the route is gone, so no path is left in the world.
+    void clearGuideRouteFeed()
     const forceTimer = setTimeout(() => {
       server.closeAllConnections?.()
       process.exit(0)

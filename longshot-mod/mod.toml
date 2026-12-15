@@ -1,0 +1,13 @@
+#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+id = "local/atlas-route-guide"
+name = "Atlas Route Guide"
+version = "0.1.0"
+license = "AGPL-3.0-or-later"
+api = "0.1"
+runtime = "js"
+# The entry is outside src/, so Ocarina Atlas's writes to src/atlas-route.json do not reload the mod.
+entry = "mod/main.ts"
+permissions = ["state.read", "gfx.world"]
+
+[game]
+builds = ["*"]
