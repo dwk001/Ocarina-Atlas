@@ -16,6 +16,10 @@ Since 0.2.0 it also has a **quest guide**, from the same walkthrough:
   bottles for the area Link is in, on the pause map and the minimap, checked off once Atlas has them as collected.
 - **A quest tracker** at the side of the screen: the quest, its next step and counts like
   "Free the captive Gorons 3/6".
+- **A Quest Guide tab** in the pause menu (after Collection): every quest, each opening to its Atlas steps.
+- **A steps window**: press its key (F6 unless you bind another) or the **Quest steps** button on the pause menu's
+  System page, or **Steps window** (X) on the Quest Guide tab. It shows the quest Atlas is on with the done steps
+  checked off; Left and Right switch quests.
 
 It is the same route Atlas draws on its map in walkthrough mode. The mod only reads the game's state (Link's
 position, the ground's height) and draws its own shapes. It writes nothing to the game, its memory or its saves.
@@ -58,7 +62,8 @@ Link is more than 25 m from the route, and for a moment after each map load.
    ```
 
    Longshot asks once for the mod's permissions: reading the game's state, drawing in the world, and, for the quest
-   guide, drawing on the map, reading the game's placements, keeping its own data, the HUD and a key. If the map markers do not show the first time, restart the game once: the map makes room for a mod's
+   guide, drawing on the map, reading the game's placements, keeping its own data, the HUD, the pause menu, a window
+   and a key. If the map markers do not show the first time, restart the game once: the map makes room for a mod's
    markers only when a mod that draws on it is running as the game starts.
 
 3. In Atlas, turn on walkthrough mode for your save and open the map of the place you are in. When Atlas draws its
@@ -72,7 +77,8 @@ In the mod's settings page (Mods tab):
   part on or off.
 - **Quest tracker size** (50 to 100%) and **Quest tracker detail** (next step only, or the step number and its full
   text). Move the tracker on the HUD layout page; the game does not let a HUD element be dragged to a size.
-- **Check off nearest quest item** (F7) is a key you can bind, a controller button too.
+- **Quest steps window** (F6) and **Check off nearest quest item** (F7) are keys you can bind, a controller button
+  too.
 
 How the pieces talk: Atlas writes `src/atlas-guide.json` here (the quests, their steps, where the walkthrough is,
 the quest items to find and the area's Atlas items), as it writes the route. The mod reads the game's own
@@ -83,6 +89,8 @@ elsewhere.
 
 What is approximate or not possible:
 
+- **Threads of Time itself can't be changed.** A mod cannot change the game's own pause pages or tell which row is
+  highlighted on them, so the steps are in the Quest Guide tab and the steps window instead, opened from any page.
 - **Which actors are the quest items is a guess** until a game run confirms it (the Gorons by an actor name with
   "Goron" in it, leaving out Darunia and the shop Goron). The log names what it found on each map, on a line
   starting `Atlas Quest Guide: FireTemple:`, and the actor names like it, so a wrong guess can be fixed in
@@ -91,6 +99,8 @@ What is approximate or not possible:
   has none the mod knows of: tick one in Atlas's checklist, or stand by it and press F7.
 - **Atlas items' places** are Atlas's map pins turned into the game's metres, so they can be a little off the
   game's own spot; in a dungeon they are put on the floor Atlas has them on.
+- **Done steps are checked off** with a tick and greyed out, not struck through: the game's text has no
+  strike-through.
 
 ## Checking it on the first run
 
@@ -131,8 +141,9 @@ in the first run. Atlas on, walkthrough mode on, the map open on the place you a
    (`Atlas Quest Guide: FireTemple: N Goron found`). Open the map: an orange marker for each, and Atlas's map shows
    the same numbered dots. Free one, press F7 beside it: its marker should turn to the done look, and Atlas's
    checklist tick it within a few seconds.
-7. **Tracker.** The tracker should show the quest, its step and the Goron count, and the count go up as you check
-   Gorons off.
+7. **Tracker and steps.** The tracker should show the quest, its step and the Goron count. Pause: the Quest Guide
+   tab lists every quest. Press F6 (or the System page's Quest steps): the window opens on the current quest, done
+   steps ticked; Left and Right switch quests.
 8. **Is the loading hang the mod's?** If a load hangs, note where, then try the same load once with the mod off
    (start Longshot normally instead of `mod run`). A hang without the mod is Longshot's.
 
@@ -140,7 +151,7 @@ in the first run. Atlas on, walkthrough mode on, the map open on the place you a
 
 - `mod.toml`: the manifest.
 - `mod/main.ts`: reads the route and draws it, and starts the quest guide.
-- `mod/quest-guide.tsx`: the quest guide (map markers, tracker); `mod/quest-model.ts`
+- `mod/quest-guide.tsx`: the quest guide (map markers, tracker, Quest Guide tab, steps window); `mod/quest-model.ts`
   its logic with no game calls. Their tests are `scripts/longshot-quest-model.test.ts` and
   `scripts/longshot-quest-guide.test.ts`.
 - `mod/route-geometry.ts`: the geometry (nearest point, lane tiles, turns), with no game calls; its tests are

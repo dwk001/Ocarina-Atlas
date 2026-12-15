@@ -1,5 +1,5 @@
 // Runs the Longshot mod's quest guide (quest-guide.tsx) against a small stand-in for the game: Atlas's guide file in,
-// map markers, the stored quest items and the tracker out. The real check is a run in the game
+// map markers, the stored quest items, the tracker and the steps window out. The real check is a run in the game
 // (see longshot-mod/README.md).
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -16,6 +16,9 @@ const world = vi.hoisted(() => ({
   stored: {} as Record<string, unknown>,
   mounts: [] as { el: unknown; options: unknown; open: boolean }[],
   actions: {} as Record<string, Fn[]>,
+  pageBody: null as unknown,
+  footer: [] as Fn[],
+  systemButton: [] as Fn[],
   player: { position: { x: 0, y: 0, z: 0 } },
   placements: [] as unknown[],
   logs: [] as string[],
@@ -27,6 +30,7 @@ vi.mock('longshot/game', () => ({
     mapLoading: { on: (f: Fn) => world.loading.push(f) },
     mapLoaded: { on: (f: Fn) => world.loaded.push(f) },
   },
+  pauseMenu: { addButton: () => ({ pressed: { on: (f: Fn) => world.systemButton.push(f) } }) },
   flags: { get: () => 0 },
 }))
 vi.mock('longshot/player', () => ({ default: { state: () => world.player } }))
@@ -63,7 +67,9 @@ vi.mock('longshot/ui', () => {
   return {
     Box: tag('Box'),
     Icon: tag('Icon'),
+    Scroll: tag('Scroll'),
     Text: tag('Text'),
+    Window: tag('Window'),
     styles: (o: Record<string, unknown>) => Object.fromEntries(Object.keys(o).map((k) => [k, k])),
     mount: (el: unknown, options: unknown) => {
       const m = { el, options, open: false }
@@ -77,7 +83,19 @@ vi.mock('longshot/ui', () => {
         },
       }
     },
+    createPausePage: () => ({
+      mount: (el: unknown) => {
+        world.pageBody = el
+        return { update: (next: unknown) => (world.pageBody = next) }
+      },
+      onEnter: { on: () => {} },
+      addFooterButton: () => ({ pressed: { on: (f: Fn) => world.footer.push(f) } }),
+    }),
   }
+})
+vi.mock('longshot/ui/kit', () => {
+  const tag = (name: string) => Object.assign(() => null, { displayName: name })
+  return { Choice: tag('Choice'), Note: tag('Note'), Section: tag('Section') }
 })
 // The test runner compiles TSX in its development mode (jsxDEV), the game in its own: both are stood in for here.
 vi.mock('longshot/ui/jsx-runtime', () => {
@@ -173,6 +191,24 @@ describe('the quest guide in the game', () => {
     expect(found.maps.FireTemple?.targets['fire-gorons']?.[0]?.done).toBe(true)
     const markers = world.layers['atlas-quest-targets'] as { state: string }[]
     expect(markers.map((m) => m.state)).toEqual(['done', 'done'])
+  })
+
+  it('lists every quest on the Quest Guide tab', () => {
+    const text = textOf(world.pageBody)
+    expect(text).toContain('Clear the Forest Temple')
+    expect(text).toContain('Clear the Fire Temple')
+  })
+
+  it('opens the steps window on the current quest from its key, the System button or the tab', () => {
+    const win = world.mounts.find((m) => (m.options as { focus?: boolean })?.focus)
+    expect(win?.open).toBe(false)
+    for (const f of world.actions.quest_steps_key ?? []) f()
+    expect(win?.open).toBe(true)
+    expect(textOf(win?.el)).toContain('Free each Goron')
+    for (const f of world.systemButton) f()
+    expect(win?.open).toBe(false)
+    for (const f of world.footer) f()
+    expect(win?.open).toBe(true)
   })
 
   it('hides the markers when Atlas stops writing', async () => {

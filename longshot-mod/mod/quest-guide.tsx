@@ -8,6 +8,9 @@
 //     minimap, checked off once done;
 //   - Atlas items (Gold Skulltulas, Pieces of Heart, Heart Containers, beans, fairies, bottles) on both maps;
 //   - a small quest tracker on the HUD: the quest, its next step and "Free the captive Gorons 3/6";
+//   - a "Quest Guide" tab in the pause menu with every quest, each opening to its Atlas steps;
+//   - a steps window, opened with its key (or the System page's "Quest steps" button), with the quest's steps and
+//     the done ones checked off; Left and Right switch quests.
 // The things to find are read from the game's own placements, where the game puts them, and written to the mod's
 // storage so Atlas can show them on its map too. Nothing here writes to the game, its memory or its saves.
 //
@@ -25,7 +28,8 @@ import { action } from "longshot/input";
 import { read } from "longshot/content";
 import { global as store } from "longshot/storage";
 import { layer, pageAt } from "longshot/map";
-import { Box, Icon, Text, mount, styles } from "longshot/ui";
+import { Box, Icon, Scroll, Text, Window, createPausePage, mount, styles } from "longshot/ui";
+import { Choice, Note, Section } from "longshot/ui/kit";
 import {
   ITEM_GAME_ICON,
   ITEM_ICONS,
@@ -38,10 +42,13 @@ import {
   matchTargets,
   parseGuideFile,
   sceneOf,
+  startQuestIndex,
+  stepsView,
   trackerLine,
   type FoundStore,
   type FoundTarget,
   type GuideFile,
+  type GuideQuest,
   type Placement,
 } from "./quest-model.ts";
 
@@ -63,6 +70,8 @@ let loading = false;
 let found: FoundStore = readFound();
 /** The game's own counts of the quest items done, for targets that have one (the carpenters freed). */
 let counts: Record<string, number> = readCounts();
+/** The quest the steps window shows, by its place in the guide's list. */
+let windowQuest = 0;
 
 const has = (feature: string): boolean => {
   try {
@@ -343,8 +352,14 @@ const s = styles({
   lineText: { color: "$ink", fontSize: "$text.small", flexGrow: 1 },
   count: { color: "$inkBright", fontSize: "$text.small", fontWeight: "bold", fontVariantNumeric: "tabular" },
   doneText: { color: "$muted", fontSize: "$text.small", flexGrow: 1 },
+  stepRow: { flexDirection: "row", gap: "$space.2", alignItems: "flex-start", padding: { top: 4, bottom: 4 } },
+  stepTodo: { color: "$ink", flexGrow: 1, flexShrink: 1 },
+  stepDone: { color: "$muted", flexGrow: 1, flexShrink: 1 },
+  stepNow: { color: "$accent", fontWeight: "bold", flexGrow: 1, flexShrink: 1 },
   mark: { size: { width: 20, height: 20 }, color: "$good" },
   bullet: { size: { width: 20, height: 20 }, color: "$muted" },
+  body: { flexDirection: "column", gap: "$space.2", size: { width: "100%", height: "100%" } },
+  scroll: { flexGrow: 1, gap: "$space.1" },
 });
 
 type Line = { label: string; count: string; complete: boolean };
@@ -392,11 +407,103 @@ function drawTracker(): void {
   hud.update(on ? <Tracker detail={setting("tracker_detail", 1) === 1} /> : <Box />);
 }
 
+// ---- A quest's steps, for the pause tab and the window ----
+
+function Steps({ quest }: { quest: GuideQuest }) {
+  const steps = stepsView(quest, guide?.current ?? null);
+  if (steps.length === 0) return <Note tone="muted">Atlas has no steps for this quest.</Note>;
+  return (
+    <>
+      {steps.map((step) => (
+        <Box key={String(step.index)} style={s.stepRow}>
+          <Icon name={step.state === "done" ? "check" : step.state === "current" ? "chevron-right" : "dot"} style={step.state === "done" ? s.mark : s.bullet} />
+          <Text style={step.state === "done" ? s.stepDone : step.state === "current" ? s.stepNow : s.stepTodo}>{step.text}</Text>
+        </Box>
+      ))}
+    </>
+  );
+}
+
+function QuestGuidePage() {
+  if (!guide || guide.quests.length === 0) {
+    return <Note tone="muted">Open the walkthrough in Ocarina Atlas, and its quests show here.</Note>;
+  }
+  return (
+    <Scroll page="atlas-quest-guide" style={s.scroll}>
+      {guide.quests.map((quest) => (
+        <Section
+          key={quest.id}
+          id={`quest-${quest.id}`}
+          title={quest.title}
+          value={quest.done ? "Done" : quest.current ? "Now" : quest.chapter}
+          shut={!quest.current}
+        >
+          <Steps quest={quest} />
+        </Section>
+      ))}
+    </Scroll>
+  );
+}
+
+function StepsWindow() {
+  const quests = guide?.quests ?? [];
+  const quest = quests[windowQuest];
+  return (
+    <Window title="Quest steps" width={720} height={640} closeOn="quest_steps_key">
+      <Box style={s.body}>
+        {quest ? (
+          <>
+            <Choice
+              label="Quest"
+              help="Left and Right switch quests."
+              options={quests.map((q) => (q.done ? `${q.title} (done)` : q.title))}
+              value={windowQuest}
+              onChange={(i: number) => {
+                windowQuest = i;
+                drawWindow();
+              }}
+            />
+            <Scroll style={s.scroll}>
+              <Steps quest={quest} />
+            </Scroll>
+          </>
+        ) : (
+          <Note tone="muted">Open the walkthrough in Ocarina Atlas, and its quests show here.</Note>
+        )}
+      </Box>
+    </Window>
+  );
+}
+
+let pageBody: { update(el: unknown): void } | null = null;
+let stepsWindow: (ReturnType<typeof mount> & { open(): void; close(): void; isOpen: boolean }) | null = null;
+
+function drawPage(): void {
+  pageBody?.update(<QuestGuidePage />);
+}
+
+function drawWindow(): void {
+  if (stepsWindow?.isOpen) stepsWindow.update(<StepsWindow />);
+}
+
+function openSteps(): void {
+  if (!stepsWindow) return;
+  if (stepsWindow.isOpen) {
+    stepsWindow.close();
+    return;
+  }
+  windowQuest = startQuestIndex(guide?.quests ?? []);
+  stepsWindow.update(<StepsWindow />);
+  stepsWindow.open();
+}
+
 // ---- Putting it together ----
 
 function refresh(): void {
   drawMarkers();
   drawTracker();
+  drawPage();
+  drawWindow();
 }
 
 function tryStart(what: string, start: () => void): void {
@@ -419,6 +526,29 @@ export async function startQuestGuide(): Promise<void> {
 
   tryStart("the quest tracker", () => {
     hud = mount(<Box />, { surface: "hud", region: "top-right", id: "tracker", title: "Quest tracker" });
+  });
+
+  tryStart("the Quest Guide tab", () => {
+    if (!has("game.pauseMenu.addPage")) throw new Error("this game build cannot add pause menu tabs");
+    const page = createPausePage({ id: "quest-guide", label: "Quest Guide" }, { after: "collection" });
+    pageBody = page.mount(<QuestGuidePage />);
+    page.onEnter.on(() => drawPage());
+    if (has("game.pauseMenu.addFooterButton")) {
+      const button = page.addFooterButton({ label: "Steps window", button: "x" });
+      button.pressed.on(() => openSteps());
+    }
+  });
+
+  tryStart("the steps window", () => {
+    stepsWindow = mount(<StepsWindow />, { focus: true }) as typeof stepsWindow;
+    const key = action("quest_steps_key");
+    key.pressed.on(() => openSteps());
+  });
+
+  tryStart("the System page button", () => {
+    if (!has("game.pauseMenu")) throw new Error("this game build cannot add System page buttons");
+    const button = gameNs.pauseMenu.addButton({ label: "Quest steps" });
+    button.pressed.on(() => openSteps());
   });
 
   tryStart("the check-off key", () => {

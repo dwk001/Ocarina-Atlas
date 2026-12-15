@@ -8,7 +8,11 @@ import {
   matchTargets,
   parseGuideFile,
   sceneOf,
+  startQuestIndex,
+  stepQuest,
+  stepsView,
   trackerLine,
+  type GuideQuest,
   type GuideTarget,
 } from '../longshot-mod/mod/quest-model.ts'
 
@@ -107,6 +111,25 @@ describe('trackerLine', () => {
   })
   it('shows only the count before anything is found', () => {
     expect(formatCount(trackerLine(gorons, [], []))).toBe('0')
+  })
+})
+
+describe('stepsView', () => {
+  const g = parseGuideFile(guide)!
+  const [forest, fire, water] = g.quests as [GuideQuest, GuideQuest, GuideQuest]
+  it('crosses off the steps before the current one', () => {
+    expect(stepsView(fire, g.current).map((s) => s.state)).toEqual(['done', 'done', 'done', 'current', 'todo'])
+  })
+  it('crosses off every step of a finished quest and none of a later one', () => {
+    expect(stepsView(forest, g.current).every((s) => s.state === 'done')).toBe(true)
+    expect(stepsView(water, g.current).every((s) => s.state === 'todo')).toBe(true)
+  })
+  it('opens on the current quest and wraps when switching', () => {
+    expect(startQuestIndex(g.quests)).toBe(1)
+    expect(startQuestIndex([forest, water])).toBe(1)
+    expect(stepQuest(0, -1, 3)).toBe(2)
+    expect(stepQuest(2, 1, 3)).toBe(0)
+    expect(stepQuest(0, 1, 0)).toBe(0)
   })
 })
 

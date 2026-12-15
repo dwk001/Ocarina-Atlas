@@ -183,6 +183,36 @@ export function formatCount(line: TrackerLine): string {
   return line.total === null ? `${line.done}` : `${line.done}/${line.total}`;
 }
 
+export type StepView = { index: number; text: string; state: "done" | "current" | "todo" };
+
+/**
+ * A quest's steps as the steps window shows them: done ones crossed off. In the quest Atlas is on, the steps before
+ * Atlas's current step are done; a quest Atlas has passed is done whole; a later one has none done.
+ */
+export function stepsView(quest: GuideQuest, current: GuideCurrent | null): StepView[] {
+  return quest.steps.map((text, index) => {
+    if (quest.done) return { index, text, state: "done" };
+    if (quest.current && current && current.objectiveId === quest.id) {
+      return { index, text, state: index < current.stepIndex ? "done" : index === current.stepIndex ? "current" : "todo" };
+    }
+    return { index, text, state: "todo" };
+  });
+}
+
+/** Which quest the steps window opens on: the one Atlas is on, else the first not done. */
+export function startQuestIndex(quests: readonly GuideQuest[]): number {
+  const current = quests.findIndex((q) => q.current);
+  if (current >= 0) return current;
+  const open = quests.findIndex((q) => !q.done);
+  return open >= 0 ? open : 0;
+}
+
+/** Steps through the quests, wrapping at either end. */
+export function stepQuest(index: number, by: number, count: number): number {
+  if (count <= 0) return 0;
+  return (((index + by) % count) + count) % count;
+}
+
 /** The game map icon each kind of Atlas item is drawn with, when its own PNG cannot be used. */
 export const ITEM_GAME_ICON = "MapIconTreasure_00";
 
