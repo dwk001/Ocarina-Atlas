@@ -757,6 +757,9 @@ function StepsWindow(_: { rev: number }) {
 }
 
 let pageBody: { update(el: unknown): void } | null = null;
+// Longshot removes a pause tab, a footer button or a System page button once the mod lets go of its handle, so the
+// mod keeps every handle for as long as it runs. Without this the tab was added and then dropped again.
+const keep: unknown[] = [];
 let stepsWindow: (ReturnType<typeof mount> & { open(): void; close(): void; isOpen: boolean }) | null = null;
 
 function drawPage(): void {
@@ -830,6 +833,7 @@ export async function startQuestGuide(): Promise<void> {
   tryStart("the Quest Guide tab", () => {
     if (!has("game.pauseMenu.addPage")) throw new Error("this game build cannot add pause menu tabs");
     const page = createPausePage({ id: "quest-guide", label: "Quest Guide" }, { after: "collection" });
+    keep.push(page);
     pageBody = page.mount(<QuestGuidePage rev={++rev} />);
     // Each visit starts on the quest the guide is on, at its list of steps.
     let entered = false;
@@ -850,6 +854,7 @@ export async function startQuestGuide(): Promise<void> {
     // As the build where the tab last showed had it: X opens the steps window from the tab too.
     if (has("game.pauseMenu.addFooterButton")) {
       const button = page.addFooterButton({ label: "Steps window", button: "x" });
+      keep.push(button);
       button.pressed.on(() => openSteps());
     }
     page.setVisible?.(true);
@@ -859,6 +864,7 @@ export async function startQuestGuide(): Promise<void> {
   tryStart("the steps window", () => {
     stepsWindow = mount(<StepsWindow rev={++rev} />, { focus: true }) as typeof stepsWindow;
     const key = action("quest_steps_key");
+    keep.push(key);
     key.pressed.on(() => openSteps());
   });
 
@@ -888,11 +894,14 @@ export async function startQuestGuide(): Promise<void> {
   tryStart("the System page button", () => {
     if (!has("game.pauseMenu")) throw new Error("this game build cannot add System page buttons");
     const button = gameNs.pauseMenu.addButton({ label: "Quest steps" });
+    keep.push(button);
     button.pressed.on(() => openSteps());
   });
 
   tryStart("the check-off key", () => {
-    action("quest_check_key").pressed.on(() => checkNearest());
+    const check = action("quest_check_key");
+    keep.push(check);
+    check.pressed.on(() => checkNearest());
   });
 
   tryStart("the settings", () => {
