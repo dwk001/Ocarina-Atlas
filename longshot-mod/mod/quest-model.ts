@@ -179,8 +179,42 @@ export function trackerLine(target: GuideTarget, found: readonly FoundTarget[], 
   return { label: target.label, done, total, complete: total !== null && done >= total };
 }
 
+/** "3/6", or "0/?" while the mod has not found the things to count yet (so a bare 0 never reads as a total). */
 export function formatCount(line: TrackerLine): string {
-  return line.total === null ? `${line.done}` : `${line.done}/${line.total}`;
+  return `${line.done}/${line.total === null ? "?" : line.total}`;
+}
+
+/**
+ * Breaks text into lines of at most `width` characters, at spaces where it can, keeping at most `maxLines` (the last
+ * one ending in "..." when text is left over). The HUD draws each line as its own one-line text: the game lays a
+ * wrapped text out as one line high, so a second line would draw over the row under it.
+ */
+export function wrapText(text: string, width: number, maxLines = Number.POSITIVE_INFINITY): string[] {
+  const words = text.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  const lines: string[] = [];
+  let line = "";
+  for (let word of words) {
+    while (word.length > width) {
+      if (line) {
+        lines.push(line);
+        line = "";
+      }
+      lines.push(word.slice(0, width));
+      word = word.slice(width);
+    }
+    if (!line) line = word;
+    else if (line.length + 1 + word.length <= width) line += ` ${word}`;
+    else {
+      lines.push(line);
+      line = word;
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, Math.max(1, maxLines));
+  const last = kept[kept.length - 1] ?? "";
+  kept[kept.length - 1] = last.length + 3 <= width ? `${last}...` : `${last.slice(0, Math.max(0, width - 3)).trimEnd()}...`;
+  return kept;
 }
 
 /** The game map icon each kind of Atlas item is drawn with, when its own PNG cannot be used. */

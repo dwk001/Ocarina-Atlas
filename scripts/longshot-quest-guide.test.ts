@@ -116,6 +116,22 @@ function textOf(node: unknown): string {
   return [...own.map(textOf), textOf(el.props.children)].join(' ')
 }
 
+/** Every text the tree draws, with the most lines it may take, after rendering the function components. */
+function textsOf(node: unknown, out: { text: string; maxLines: unknown }[] = []): { text: string; maxLines: unknown }[] {
+  if (node === null || node === undefined || typeof node !== 'object') return out
+  if (Array.isArray(node)) {
+    for (const n of node) textsOf(n, out)
+    return out
+  }
+  const el = node as El
+  if (typeof el.type === 'function' && !('displayName' in el.type)) return textsOf((el.type as (p: unknown) => unknown)(el.props), out)
+  if (typeof el.type === 'function' && (el.type as { displayName?: string }).displayName === 'Text') {
+    out.push({ text: textOf(el.props.children), maxLines: el.props.maxLines })
+    return out
+  }
+  return textsOf(el.props.children, out)
+}
+
 const guideFile = (over: Record<string, unknown> = {}) => ({
   version: 1,
   seq: 1,
@@ -178,6 +194,22 @@ describe('the quest guide in the game', () => {
     expect(text).toContain('Free each Goron')
     expect(text).toContain('Free the captive Gorons')
     expect(text).toContain('1/2')
+  })
+
+  it('stacks the tracker as one-line rows, so a long step cannot draw over the counts', async () => {
+    const long = 'Free each imprisoned Goron to get their key. Climb through the boulder maze and the fire walls to the Megaton Hammer.'
+    world.file = guideFile({ seq: 5, current: { objectiveId: 'fire', title: 'Clear the Fire Temple', chapter: 'Adult', hint: '', stepIndex: 3, stepCount: 6, step: long } })
+    for (const f of world.every) f()
+    await flush()
+    const hud = world.mounts.find((m) => (m.options as { surface?: string })?.surface === 'hud')
+    const texts = textsOf(hud?.el)
+    expect(texts.length).toBeGreaterThan(3)
+    for (const t of texts) {
+      expect(t.maxLines).toBe(1)
+      expect(t.text.trim().length).toBeLessThanOrEqual(44)
+    }
+    expect(texts.map((t) => t.text.trim())).toContain('Free the captive Gorons')
+    expect(texts.some((t) => t.text.startsWith('4/6: Free each imprisoned Goron'))).toBe(true)
   })
 
   it('checks off the nearest quest item with its key, and Atlas sees it', () => {

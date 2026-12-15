@@ -9,6 +9,7 @@ import {
   parseGuideFile,
   sceneOf,
   trackerLine,
+  wrapText,
   type GuideTarget,
 } from '../longshot-mod/mod/quest-model.ts'
 
@@ -105,8 +106,8 @@ describe('trackerLine', () => {
     expect(formatCount(line)).toBe('4/4')
     expect(line.complete).toBe(true)
   })
-  it('shows only the count before anything is found', () => {
-    expect(formatCount(trackerLine(gorons, [], []))).toBe('0')
+  it('shows an unknown total before anything is found', () => {
+    expect(formatCount(trackerLine(gorons, [], []))).toBe('0/?')
   })
 })
 
@@ -118,5 +119,23 @@ describe('itemMarkers', () => {
   })
   it('keeps marker ids short', () => {
     expect(markerId('t', 'x'.repeat(100))).toHaveLength(64)
+  })
+})
+
+describe('wrapText', () => {
+  it('breaks at spaces and keeps every line within the width', () => {
+    const lines = wrapText('Free each imprisoned Goron to get their key. Climb through the boulder maze and the fire walls to the Megaton Hammer.', 44)
+    expect(lines.length).toBeGreaterThan(2)
+    expect(lines.every((l) => l.length <= 44)).toBe(true)
+    expect(lines.join(' ')).toBe('Free each imprisoned Goron to get their key. Climb through the boulder maze and the fire walls to the Megaton Hammer.')
+  })
+  it('ends a cut-short text with dots', () => {
+    const lines = wrapText('one two three four five six seven eight nine ten', 10, 2)
+    expect(lines).toHaveLength(2)
+    expect(lines[1]?.endsWith('...')).toBe(true)
+    expect(lines.every((l) => l.length <= 10)).toBe(true)
+  })
+  it('splits a word longer than a line', () => {
+    expect(wrapText('abcdefghijkl', 5)).toEqual(['abcde', 'fghij', 'kl'])
   })
 })
