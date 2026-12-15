@@ -107,6 +107,12 @@ describe('the quest guide in the game', () => {
     expect(markers[0]?.at.page).toBe('FireTemple')
   })
 
+  it('puts the Atlas items on the map', () => {
+    const items = world.layers['atlas-items'] as { id: string; icon: { file?: string } }[]
+    expect(items.map((m) => m.id)).toEqual(['i:gs-fire-1'])
+    expect(items[0]?.icon.file).toBe('images/item-skulltula.png')
+  })
+
   it('checks off the nearest quest item with its key, and Atlas sees it', () => {
     world.player.position = { x: 1, y: 0, z: 1.5 }
     for (const f of world.actions.quest_check_key ?? []) f()
@@ -122,5 +128,6 @@ describe('the quest guide in the game', () => {
     for (const f of world.every) f()
     await flush()
     expect(world.layers['atlas-quest-targets']).toEqual([])
+    expect(world.layers['atlas-items']).toEqual([])
   })
 })
