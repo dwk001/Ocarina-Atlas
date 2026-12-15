@@ -12,6 +12,8 @@ export type GuideTarget = {
   actor: string;
   exclude?: string;
   countFlag?: string;
+  /** "left": the flag counts how many are still to do (the captive Gorons), not how many are done. */
+  countKind?: "left";
   expected?: number;
   step: number;
 };
@@ -76,6 +78,7 @@ export function parseGuideFile(raw: unknown): GuideFile | null {
       actor: t.actor,
       exclude: isString(t.exclude) ? t.exclude : undefined,
       countFlag: isString(t.countFlag) ? t.countFlag : undefined,
+      countKind: t.countKind === "left" ? "left" : undefined,
       expected: isFinite(t.expected) ? t.expected : undefined,
       step: t.step,
     });
@@ -169,18 +172,35 @@ export function isChecked(target: GuideTarget, found: FoundTarget, ticks: readon
   return found.done || ticks.includes(`${target.id}:${found.key}`);
 }
 
-export type TrackerLine = { label: string; done: number; total: number | null; complete: boolean };
+export type TrackerLine = { label: string; done: number; total: number | null; complete: boolean; left?: number };
 
-/** One line a target: "Free the captive Gorons", 3 of 6. The total is the known one, else how many were found. */
-export function trackerLine(target: GuideTarget, found: readonly FoundTarget[], ticks: readonly string[], counted?: number): TrackerLine {
+/**
+ * One line a target: "Free the carpenters", 3 of 4. The total is the known one, else how many were found. A target
+ * whose game counter counts down (the captive Gorons) shows how many are left instead, as the game's own page does; it
+ * is done at 0 only once the counter was seen above 0 (`peak`), so a counter not started yet never reads as done.
+ */
+export function trackerLine(
+  target: GuideTarget,
+  found: readonly FoundTarget[],
+  ticks: readonly string[],
+  counted?: number,
+  peak?: number,
+): TrackerLine {
+  if (target.countKind === "left" && counted !== undefined) {
+    return { label: target.label, done: 0, total: null, left: counted, complete: counted === 0 && (peak ?? 0) > 0 };
+  }
   const checked = found.filter((f) => isChecked(target, f, ticks)).length;
   const done = Math.max(checked, counted ?? 0);
   const total = target.expected ?? (found.length > 0 ? found.length : null);
   return { label: target.label, done, total, complete: total !== null && done >= total };
 }
 
-/** "3/6", or "0/?" while the mod has not found the things to count yet (so a bare 0 never reads as a total). */
+/**
+ * "3/6", or "0/?" while the mod has not found the things to count yet (so a bare 0 never reads as a total), or "5 left"
+ * for a counter that counts down ("Done" at the end).
+ */
 export function formatCount(line: TrackerLine): string {
+  if (line.left !== undefined) return line.complete ? "Done" : `${line.left} left`;
   return `${line.done}/${line.total === null ? "?" : line.total}`;
 }
 

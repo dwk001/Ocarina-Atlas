@@ -50,7 +50,7 @@ export type QuestFeedQuest = {
   steps: string[]
 }
 
-export type QuestFeedTarget = Pick<QuestTarget, 'id' | 'label' | 'itemName' | 'scene' | 'actor' | 'exclude' | 'countFlag' | 'expected' | 'step'>
+export type QuestFeedTarget = Pick<QuestTarget, 'id' | 'label' | 'itemName' | 'scene' | 'actor' | 'exclude' | 'countFlag' | 'countKind' | 'expected' | 'step'>
 
 export type QuestFeedItem = {
   id: string
@@ -192,8 +192,8 @@ export function buildQuestFeed(post: QuestPost, state: QuestContext): Omit<Guide
   const steps = entry ? quests[currentIndex]!.steps : []
   const stepIndex = Math.min(post.stepIndex, Math.max(0, steps.length - 1))
   const { place, items } = itemsForScene(state)
-  const targets = targetsForObjective(post.objectiveId).map(({ id, label, itemName, scene, actor, exclude, countFlag, expected, step }) => ({
-    id, label, itemName, scene, actor, exclude, countFlag, expected, step,
+  const targets = targetsForObjective(post.objectiveId).map(({ id, label, itemName, scene, actor, exclude, countFlag, countKind, expected, step }) => ({
+    id, label, itemName, scene, actor, exclude, countFlag, countKind, expected, step,
   }))
   return {
     version: 1,
