@@ -72,6 +72,15 @@ describe('buildQuestFeed', () => {
     expect(feed.quests[fire]?.steps.length).toBeGreaterThan(2)
     expect(feed.targets.map((t) => t.id)).toEqual(['fire-gorons'])
   })
+
+  it("gives each quest its goal and where each of its steps happens, by Atlas's place names", () => {
+    const feed = buildQuestFeed({ objectiveId: 'fire', stepIndex: 2, ticks: [] }, inFireTemple)
+    const fire = feed.quests.find((q) => q.id === 'fire')
+    expect(fire?.hint.length).toBeGreaterThan(0)
+    expect(fire?.places).toHaveLength(fire?.steps.length ?? -1)
+    expect(fire?.places.some((p) => typeof p === 'string' && p.length > 0)).toBe(true)
+    for (const quest of feed.quests) expect(quest.places).toHaveLength(quest.steps.length)
+  })
   it('gives the Atlas items of the place Link is in, in the game\'s metres', () => {
     const feed = buildQuestFeed({ objectiveId: 'fire', stepIndex: 0, ticks: [] }, inFireTemple)
     expect(feed.items.length).toBeGreaterThan(0)

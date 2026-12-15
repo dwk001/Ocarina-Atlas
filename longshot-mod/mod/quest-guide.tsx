@@ -9,8 +9,9 @@
 //   - Atlas items (Gold Skulltulas, Pieces of Heart, Heart Containers, beans, fairies, bottles) on both maps;
 //   - a small quest tracker on the HUD: the quest, its next step and "Free the Gorons 3/6";
 //   - a "Quest Guide" tab in the pause menu with every quest, each opening to its Atlas steps;
-//   - a steps window, opened with its key (or the System page's "Quest steps" button), with the quest's steps and
-//     the done ones checked off; Left and Right switch quests.
+//   - a steps window, opened with its key, its controller buttons (or the System page's "Quest steps" button), with
+//     the quest's steps and the done ones checked off: Left and Right on the quest switch quests, Up and Down go
+//     through the steps, A ticks one off (or back), and Details shows a step whole with where it happens.
 // The things to find are read from the game's own placements, where the game puts them, and written to the mod's
 // storage so Atlas can show them on its map too. Nothing here writes to the game, its memory or its saves.
 //
@@ -24,26 +25,30 @@ import files from "longshot/files";
 import time from "longshot/time";
 import log from "longshot/log";
 import settings, { changed as settingChanged } from "longshot/settings";
-import { action } from "longshot/input";
+import { action, pad } from "longshot/input";
 import { read } from "longshot/content";
 import { global as store } from "longshot/storage";
 import { layer, pageAt } from "longshot/map";
-import { Box, Icon, Scroll, Text, Window, createPausePage, mount, styles } from "longshot/ui";
-import { Choice, Note, Section } from "longshot/ui/kit";
+import { Box, Icon, Pressable, Scroll, Text, Window, createPausePage, mount, styles } from "longshot/ui";
+import { Button, Choice, Note, Section } from "longshot/ui/kit";
 import {
   ITEM_GAME_ICON,
   ITEM_ICONS,
   TARGET_ICON,
   actorSummary,
   formatCount,
+  chordHeld,
   isChecked,
   itemMarkers,
+  markStep,
   markerId,
   matchTargets,
   parseGuideFile,
+  parseStepMarks,
   sceneOf,
   startQuestIndex,
-  stepsKeyHint,
+  stepsHint,
+  stepsPadChord,
   stepsView,
   trackerLine,
   wrapText,
@@ -52,6 +57,8 @@ import {
   type GuideFile,
   type GuideQuest,
   type Placement,
+  type StepMarks,
+  type StepView,
 } from "./quest-model.ts";
 
 const GUIDE_FILE = "src/atlas-guide.json";
@@ -74,6 +81,12 @@ let found: FoundStore = readFound();
 let counts: Record<string, number> = readCounts();
 /** The quest the steps window shows, by its place in the guide's list. */
 let windowQuest = 0;
+/** The step the steps window shows whole (its Details), or null for the list of steps. */
+let detailStep: number | null = null;
+/** The step to put the focus on when the list shows again (after Details). */
+let focusStep: number | null = null;
+/** The steps the player ticked or unticked in the steps window, kept in the mod's storage. */
+let marks: StepMarks = readMarks();
 /**
  * Counts every redraw. The game draws a component again only when its props change, and these components read the
  * mod's own state rather than props, so each redraw hands them a new `rev`: without it a window mounted before Atlas's
@@ -122,6 +135,22 @@ function readCounts(): Record<string, number> {
     // none yet
   }
   return {};
+}
+
+function readMarks(): StepMarks {
+  try {
+    return parseStepMarks(store.get("stepMarks") as unknown);
+  } catch {
+    return {};
+  }
+}
+
+function saveMarks(): void {
+  try {
+    store.set("stepMarks", marks);
+  } catch (e) {
+    log.warn(`Atlas Quest Guide: could not store the step ticks: ${String(e)}`);
+  }
 }
 
 function saveFound(): void {
@@ -250,16 +279,54 @@ function checkNearest(): void {
   if (best) setDone(best.targetId, best.item.key, !best.item.done);
 }
 
-/** The game's own counters for the targets that have one. */
+type Flags = { get(name: string): number; has?(name: string): boolean };
+
+/**
+ * The name the game's flag list knows a counter by. Longshot names a flag by its group and name
+ * ("PlayerStatus.Life"), and a few by the name alone; Atlas gives the name alone, so the mod tries it with the groups
+ * a counter of the world can be in, once, and logs which one the game has.
+ */
+const flagNames = new Map<string, string | null>();
+const FLAG_GROUPS = ["", "World.", "WorldData.", "GameData.", "Event.", "Scene."];
+
+function flagName(flags: Flags, name: string): string | null {
+  if (flagNames.has(name)) return flagNames.get(name) ?? null;
+  let found: string | null = null;
+  for (const group of FLAG_GROUPS) {
+    const candidate = name.includes(".") && group !== "" ? null : `${group}${name}`;
+    if (!candidate) continue;
+    try {
+      if (flags.has ? flags.has(candidate) : Number.isFinite(Number(flags.get(candidate)))) {
+        found = candidate;
+        break;
+      }
+    } catch {
+      // not this one
+    }
+  }
+  // Without has(), a get that failed may only mean no save is loaded yet: try again next time.
+  if (!found && !flags.has) return null;
+  flagNames.set(name, found);
+  log.info(
+    found
+      ? `Atlas Quest Guide: reading the game's counter ${found}.`
+      : `Atlas Quest Guide: the game has no flag ${name} (tried ${FLAG_GROUPS.map((g) => g + name).join(", ")}); its count comes from the ticks.`,
+  );
+  return found;
+}
+
+/** The game's own counters for the targets that have one: the carpenters freed, the Gorons still held captive. */
 function readCountFlags(): void {
   if (!guide) return;
-  const flags = (gameNs as unknown as { flags?: { get(name: string): number } }).flags;
+  const flags = (gameNs as unknown as { flags?: Flags }).flags;
   if (!flags) return;
   let changedAny = false;
   for (const target of guide.targets) {
     if (!target.countFlag) continue;
+    const name = flagName(flags, target.countFlag);
+    if (!name) continue;
     try {
-      const value = Number(flags.get(target.countFlag));
+      const value = Number(flags.get(name));
       if (!Number.isFinite(value)) continue;
       const count = Math.max(0, Math.min(64, Math.round(value)));
       // The highest the counter was seen at, so a count-down at 0 reads as done only after it was above 0.
@@ -269,11 +336,12 @@ function readCountFlags(): void {
         changedAny = true;
       }
       if (counts[target.id] !== count) {
+        if (counts[target.id] !== undefined) log.info(`Atlas Quest Guide: ${name} is now ${count} (was ${counts[target.id]}).`);
         counts[target.id] = count;
         changedAny = true;
       }
     } catch {
-      // a flag this build does not have: the count comes from the checks alone
+      // the game had no value for it this time; the next read tries again
     }
   }
   if (changedAny) {
@@ -381,6 +449,30 @@ const s = styles({
   // A window draws no fill of its own, so without one the pause page behind it shows through its text.
   window: { background: "$surface", padding: "$space.5", borderRadius: "$radius.card", boxShadow: { x: 0, y: 8, blur: 32, spread: 0, color: "#000000cc" } },
   scroll: { flexGrow: 1, gap: "$space.2" },
+  // One step in the window: the step itself (A ticks it) and its Details button beside it (Right reaches it).
+  stepItem: { flexDirection: "row", gap: "$space.2", alignItems: "center" },
+  stepPress: {
+    flexDirection: "row",
+    gap: "$space.3",
+    alignItems: "flexStart",
+    flexGrow: 1,
+    flexShrink: 1,
+    padding: { left: "$space.2", right: "$space.2", top: 6, bottom: 6 },
+    borderRadius: "$radius",
+    border: 2,
+    borderColor: "#00000000",
+    hover: { background: "$hover" },
+    focus: { borderColor: "$focus", background: "$selected" },
+  },
+  details: { flexDirection: "column", gap: "$space.2" },
+  detailHead: { color: "$accent", fontSize: "$text.small", fontWeight: "bold" },
+  detailText: { color: "$inkBright" },
+  detailLabel: { color: "$muted", fontSize: "$text.small" },
+  detailInfo: { color: "$ink", fontSize: "$text.small" },
+  detailButtons: { flexDirection: "row", gap: "$space.3", margin: { top: "$space.3" } },
+  questTitle: { color: "$accent", fontWeight: "bold" },
+  footer: { flexDirection: "row", justifyContent: "center", padding: { top: "$space.2" } },
+  footerText: { color: "$muted", fontSize: "$text.small" },
   hint: {
     flexDirection: "row",
     gap: "$space.2",
@@ -388,7 +480,7 @@ const s = styles({
     padding: { left: "$space.3", right: "$space.3", top: "$space.1", bottom: "$space.1" },
     background: "$shade",
     borderRadius: "$radius.pill",
-    margin: { top: 12, right: 24 },
+    margin: { bottom: 24 },
   },
   hintLabel: { color: "$ink", fontSize: "$text.small" },
   hintKeys: { color: "$inkBright", fontSize: "$text.small", fontWeight: "bold" },
@@ -454,29 +546,151 @@ function drawTracker(): void {
 // ---- A quest's steps, for the pause tab and the window ----
 
 /**
- * Characters a step line holds in the window and the pause tab. Wrapped here, one text a line, as in the tracker. The
- * game cut 55 characters to fit a 720-wide window, so 52 in the wider window leaves room, and no step is cut.
+ * Characters a step line holds. Wrapped here, one text a line, as in the tracker. The game cut 55 characters to fit a
+ * 720-wide window, so 52 fits the pause tab, and 46 leaves the 860-wide window room for each step's Details button.
  */
-const STEP_CHARS = 52;
+const PAGE_STEP_CHARS = 52;
+const STEP_CHARS = 46;
+const DETAIL_CHARS = 60;
 
+const stepIcon = (step: StepView) => (step.state === "done" ? "check" : step.state === "current" ? "chevron-right" : "dot");
+const stepStyle = (step: StepView) => (step.state === "done" ? s.stepDone : step.state === "current" ? s.stepNow : s.stepTodo);
+
+function StepLines({ step, width }: { step: StepView; width: number }) {
+  return (
+    <Box style={s.stepLines}>
+      {wrapText(step.text, width).map((text, i) => (
+        <Text key={`line-${i}`} style={stepStyle(step)} maxLines={1}>
+          {text}
+        </Text>
+      ))}
+    </Box>
+  );
+}
+
+/** A quest's steps to read, for the pause tab. */
 function Steps({ quest }: { quest: GuideQuest }) {
-  const steps = stepsView(quest, guide?.current ?? null);
+  const steps = stepsView(quest, guide?.current ?? null, marks);
   if (steps.length === 0) return <Note tone="muted">Atlas has no steps for this quest.</Note>;
   return (
     <>
       {steps.map((step) => (
         <Box key={String(step.index)} style={s.stepRow}>
-          <Icon name={step.state === "done" ? "check" : step.state === "current" ? "chevron-right" : "dot"} style={step.state === "done" ? s.mark : s.bullet} />
-          <Box style={s.stepLines}>
-            {wrapText(step.text, STEP_CHARS).map((text, i) => (
-              <Text key={`line-${i}`} style={step.state === "done" ? s.stepDone : step.state === "current" ? s.stepNow : s.stepTodo} maxLines={1}>
-                {text}
-              </Text>
-            ))}
-          </Box>
+          <Icon name={stepIcon(step)} style={step.state === "done" ? s.mark : s.bullet} />
+          <StepLines step={step} width={PAGE_STEP_CHARS} />
         </Box>
       ))}
     </>
+  );
+}
+
+/** Ticks a step off, or back, in the steps window. */
+function toggleStep(quest: GuideQuest, index: number): void {
+  const atlas = stepsView(quest, guide?.current ?? null)[index];
+  const shown = stepsView(quest, guide?.current ?? null, marks)[index];
+  if (!atlas || !shown) return;
+  marks = markStep(marks, quest.id, index, shown.state !== "done", atlas.state === "done");
+  saveMarks();
+  focusStep = index;
+  drawPage();
+  drawWindow();
+}
+
+function showDetails(index: number | null): void {
+  if (index === null && detailStep !== null) focusStep = detailStep;
+  detailStep = index;
+  drawWindow();
+}
+
+/** A quest's steps to work through, for the window: Up and Down go through them, A ticks one, Right is its Details. */
+function StepList({ quest }: { quest: GuideQuest }) {
+  const steps = stepsView(quest, guide?.current ?? null, marks);
+  if (steps.length === 0) return <Note tone="muted">Atlas has no steps for this quest.</Note>;
+  return (
+    <>
+      {steps.map((step) => (
+        <Box key={String(step.index)} style={s.stepItem}>
+          <Pressable
+            focusKey={`step-${step.index}`}
+            autoFocus={focusStep === step.index}
+            label={`Step ${step.index + 1}`}
+            help={step.state === "done" ? "A marks it not done." : "A marks it done."}
+            style={s.stepPress}
+            onPress={() => toggleStep(quest, step.index)}
+          >
+            <Icon name={stepIcon(step)} style={step.state === "done" ? s.mark : s.bullet} />
+            <StepLines step={step} width={STEP_CHARS} />
+          </Pressable>
+          <Button variant="ghost" focusKey={`details-${step.index}`} onPress={() => showDetails(step.index)}>
+            Details
+          </Button>
+        </Box>
+      ))}
+    </>
+  );
+}
+
+/** The objectives Atlas counts for a step of the quest the guide is on, as the tracker shows them. */
+function stepObjectives(quest: GuideQuest, index: number): string[] {
+  if (!guide || !quest.current) return [];
+  return guide.targets
+    .filter((target) => target.step === index)
+    .map((target) => {
+      const line = trackerLine(target, foundFor(target.id, target.scene), guide?.ticks ?? [], counts[target.id], counts[`${target.id}#peak`]);
+      return `${line.label}: ${formatCount(line)}`;
+    });
+}
+
+/** One step whole: its text, where it happens, the quest's goal, what it counts, and a button to tick it. */
+function StepDetails({ quest, index }: { quest: GuideQuest; index: number }) {
+  const steps = stepsView(quest, guide?.current ?? null, marks);
+  const step = steps[index];
+  if (!step) return <Note tone="muted">This step is gone from Atlas's guide.</Note>;
+  const where = step.state === "done" ? ", done" : step.state === "current" ? ", the one you are on" : "";
+  return (
+    <Box style={s.details}>
+      <Text style={s.questTitle} maxLines={1}>
+        {wrapText(quest.title, DETAIL_CHARS, 1)[0] ?? ""}
+      </Text>
+      <Text style={s.detailHead} maxLines={1}>
+        {`Step ${index + 1} of ${steps.length}${where}`}
+      </Text>
+      {wrapText(step.text, DETAIL_CHARS).map((text, i) => (
+        <Text key={`text-${i}`} style={s.detailText} maxLines={1}>
+          {text}
+        </Text>
+      ))}
+      {step.place ? (
+        <Text style={s.detailInfo} maxLines={1}>
+          {wrapText(`Where: ${step.place}`, DETAIL_CHARS, 1)[0] ?? ""}
+        </Text>
+      ) : null}
+      {quest.hint
+        ? wrapText(`Goal: ${quest.hint}`, DETAIL_CHARS + 6).map((text, i) => (
+            <Text key={`goal-${i}`} style={s.detailInfo} maxLines={1}>
+              {text}
+            </Text>
+          ))
+        : null}
+      {stepObjectives(quest, index).map((text) => (
+        <Text key={text} style={s.detailInfo} maxLines={1}>
+          {wrapText(text, DETAIL_CHARS + 6, 1)[0] ?? ""}
+        </Text>
+      ))}
+      {step.marked ? (
+        <Text style={s.detailLabel} maxLines={1}>
+          You marked this step yourself.
+        </Text>
+      ) : null}
+      <Box style={s.detailButtons}>
+        <Button variant="primary" focusKey="detail-mark" autoFocus onPress={() => toggleStep(quest, index)}>
+          {step.state === "done" ? "Mark not done" : "Mark done"}
+        </Button>
+        <Button focusKey="detail-back" onPress={() => showDetails(null)}>
+          Back to steps
+        </Button>
+      </Box>
+    </Box>
   );
 }
 
@@ -501,13 +715,21 @@ function QuestGuidePage(_: { rev: number }) {
   );
 }
 
+const LIST_KEYS = "Up and Down: steps   A: tick   Right: Details   B: close";
+const DETAIL_KEYS = "A: press   B: close";
+
 function StepsWindow(_: { rev: number }) {
   const quests = guide?.quests ?? [];
   const quest = quests[windowQuest];
+  const details = quest && detailStep !== null;
   return (
-    <Window title="Quest steps" width={860} height={680} closeOn="quest_steps_key" style={s.window}>
+    <Window title="Quest steps" width={860} height={680} closeOn="quest_steps_key" style={s.window} onClose={() => onStepsClosed()}>
       <Box style={s.body}>
-        {quest ? (
+        {quest && detailStep !== null ? (
+          <Scroll style={s.scroll}>
+            <StepDetails quest={quest} index={detailStep} />
+          </Scroll>
+        ) : quest ? (
           <>
             <Choice
               label="Quest"
@@ -516,16 +738,23 @@ function StepsWindow(_: { rev: number }) {
               value={windowQuest}
               onChange={(i: number) => {
                 windowQuest = i;
+                detailStep = null;
+                focusStep = null;
                 drawWindow();
               }}
             />
             <Scroll style={s.scroll}>
-              <Steps quest={quest} />
+              <StepList quest={quest} />
             </Scroll>
           </>
         ) : (
           <Note tone="muted">Open the walkthrough in Ocarina Atlas, and its quests show here.</Note>
         )}
+      </Box>
+      <Box style={s.footer}>
+        <Text style={s.footerText} maxLines={1}>
+          {details ? DETAIL_KEYS : LIST_KEYS}
+        </Text>
       </Box>
     </Window>
   );
@@ -542,15 +771,34 @@ function drawWindow(): void {
   if (stepsWindow?.isOpen) stepsWindow.update(<StepsWindow rev={++rev} />);
 }
 
+function onStepsClosed(): void {
+  detailStep = null;
+  focusStep = null;
+  drawHint();
+}
+
+/**
+ * The window's key, its controller buttons and the buttons on the pause menu all come here. The keybind and the
+ * mod's own read of the pad can both see one press of the same buttons, so a second call within a moment is the
+ * same press and does nothing.
+ */
+let lastToggle = -1_000;
 function openSteps(): void {
   if (!stepsWindow) return;
+  const now = time.now();
+  if (now - lastToggle < 300) return;
+  lastToggle = now;
   if (stepsWindow.isOpen) {
     stepsWindow.close();
+    onStepsClosed();
     return;
   }
   windowQuest = startQuestIndex(guide?.quests ?? []);
+  detailStep = null;
+  focusStep = null;
   stepsWindow.update(<StepsWindow rev={++rev} />);
   stepsWindow.open();
+  drawHint();
 }
 
 // ---- The pause menu hint ----
@@ -558,8 +806,8 @@ function openSteps(): void {
 /**
  * A mod cannot add to the game's own button bar at the foot of a stock pause tab (Threads of Time's "See Tapestry",
  * "Back"), and cannot tell which stock tab is open. So while the game's pause menu is open the mod draws its own small
- * hint in the top right corner, beside the tab bar where the page has no text, naming the steps window's buttons; on
- * the Quest Guide tab it hides, as that tab's own bar has its Steps window button.
+ * hint at the bottom middle of the screen, naming the steps window's buttons; it hides on the Quest Guide tab, whose
+ * own bar has its Steps window button, and while the steps window is open.
  */
 function PauseHint({ keys }: { keys: string }) {
   return (
@@ -585,8 +833,9 @@ function drawHint(): void {
   } catch {
     onOwnTab = false;
   }
-  const show = gamePaused && !onOwnTab;
-  hint.update(show ? <PauseHint keys={stepsKeyHint(setting<unknown>("quest_steps_key", null))} /> : <Box />);
+  const show = gamePaused && !onOwnTab && !stepsWindow?.isOpen;
+  const keys = stepsHint(setting<unknown>("quest_steps_key", null), setting<unknown>("steps_pad", 1));
+  hint.update(show ? <PauseHint keys={keys} /> : <Box />);
 }
 
 // ---- Putting it together ----
@@ -642,6 +891,29 @@ export async function startQuestGuide(): Promise<void> {
     key.pressed.on(() => openSteps());
   });
 
+  tryStart("the steps window's controller buttons", () => {
+    // Longshot 4.1's Keybinds page cannot take a controller's buttons, so the mod also reads the pad itself for the
+    // buttons the "Controller buttons for the steps window" setting picks, and opens the window when they go down.
+    let held = false;
+    let warned = false;
+    game.update.on(() => {
+      const chord = stepsPadChord(setting<unknown>("steps_pad", 1));
+      if (!chord) {
+        held = false;
+        return;
+      }
+      let now = false;
+      try {
+        now = chordHeld(pad.state()?.buttons, chord);
+      } catch (e) {
+        if (!warned) log.warn(`Atlas Quest Guide: could not read the controller: ${String(e)}`);
+        warned = true;
+      }
+      if (now && !held) openSteps();
+      held = now;
+    });
+  });
+
   tryStart("the System page button", () => {
     if (!has("game.pauseMenu")) throw new Error("this game build cannot add System page buttons");
     const button = gameNs.pauseMenu.addButton({ label: "Quest steps" });
@@ -650,12 +922,13 @@ export async function startQuestGuide(): Promise<void> {
 
   tryStart("the pause menu hint", () => {
     // Shown over the game's pause menu, where the game's own HUD (and the mods' with it) is hidden.
-    hint = mount(<Box />, { surface: "hud", region: "top-right", id: "steps-hint", title: "Quest steps hint", hideWithGame: false });
+    hint = mount(<Box />, { surface: "hud", region: "bottom", id: "steps-hint", title: "Quest steps hint", hideWithGame: false });
     gameNs.paused.on((e: { game?: boolean }) => {
       gamePaused = e.game === true;
       drawHint();
     });
     settingChanged.on("quest_steps_key", () => drawHint());
+    settingChanged.on("steps_pad", () => drawHint());
   });
 
   tryStart("the check-off key", () => {

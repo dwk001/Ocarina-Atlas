@@ -48,6 +48,10 @@ export type QuestFeedQuest = {
   done: boolean
   current: boolean
   steps: string[]
+  /** The quest's goal in a line, as Atlas's walkthrough gives it. */
+  hint: string
+  /** Where each step happens, by the name of Atlas's place, or null where the step names no place. */
+  places: (string | null)[]
 }
 
 export type QuestFeedTarget = Pick<QuestTarget, 'id' | 'label' | 'itemName' | 'scene' | 'actor' | 'exclude' | 'countFlag' | 'countKind' | 'expected' | 'step'>
@@ -174,20 +178,27 @@ function itemsForScene(state: QuestContext): { place: Place | null; items: Quest
   return { place, items }
 }
 
+const placeNameBySlug = new Map(dataset.places.map((place) => [place.slug, place.name]))
+
 /** Builds the whole feed from where the guide is and the live telemetry. */
 export function buildQuestFeed(post: QuestPost, state: QuestContext): Omit<GuideQuestFeed, 'seq' | 'updatedAt'> {
   const all = chapters.flatMap((chapter) => chapter.objectives.map((objective) => ({ chapter: chapter.title, objective })))
   const currentIndex = post.objectiveId ? all.findIndex((entry) => entry.objective.id === post.objectiveId) : all.length
-  const quests: QuestFeedQuest[] = all.map(({ chapter, objective }, index) => ({
-    id: objective.id,
-    title: objective.title,
-    chapter,
-    done: index < currentIndex,
-    current: index === currentIndex,
-    steps: (detailedSteps[objective.id] ?? []).map((step) => step.text).concat(
-      detailedSteps[objective.id]?.length ? [] : objective.steps,
-    ),
-  }))
+  const quests: QuestFeedQuest[] = all.map(({ chapter, objective }, index) => {
+    const detailed = detailedSteps[objective.id] ?? []
+    return {
+      id: objective.id,
+      title: objective.title,
+      chapter,
+      done: index < currentIndex,
+      current: index === currentIndex,
+      steps: detailed.length ? detailed.map((step) => step.text) : [...objective.steps],
+      hint: objective.hint,
+      places: detailed.length
+        ? detailed.map((step) => (step.at ? placeNameBySlug.get(step.at.zone) ?? null : null))
+        : objective.steps.map(() => null),
+    }
+  })
   const entry = currentIndex < all.length ? all[currentIndex] : undefined
   const steps = entry ? quests[currentIndex]!.steps : []
   const stepIndex = Math.min(post.stepIndex, Math.max(0, steps.length - 1))

@@ -2,7 +2,18 @@
 // placements, and working out what the tracker, the markers and the steps window show. No game calls here, so the
 // tests can run all of it without Longshot.
 
-export type GuideQuest = { id: string; title: string; chapter: string; done: boolean; current: boolean; steps: string[] };
+export type GuideQuest = {
+  id: string;
+  title: string;
+  chapter: string;
+  done: boolean;
+  current: boolean;
+  steps: string[];
+  /** The quest's goal in a line ("" when Atlas gives none). */
+  hint: string;
+  /** Where each step happens, by Atlas's place name, or null; may be shorter than `steps`. */
+  places: (string | null)[];
+};
 
 export type GuideTarget = {
   id: string;
@@ -64,7 +75,9 @@ export function parseGuideFile(raw: unknown): GuideFile | null {
   for (const q of Array.isArray(raw.quests) ? raw.quests.slice(0, 400) : []) {
     if (!isObject(q) || !isString(q.id) || !isString(q.title) || !isString(q.chapter)) continue;
     const steps = Array.isArray(q.steps) ? q.steps.filter(isString).slice(0, 60) : [];
-    quests.push({ id: q.id, title: q.title, chapter: q.chapter, done: q.done === true, current: q.current === true, steps });
+    const places = Array.isArray(q.places) ? q.places.slice(0, 60).map((p) => (isString(p) ? p : null)) : [];
+    const hint = isString(q.hint) ? q.hint : "";
+    quests.push({ id: q.id, title: q.title, chapter: q.chapter, done: q.done === true, current: q.current === true, steps, hint, places });
   }
   const targets: GuideTarget[] = [];
   for (const t of Array.isArray(raw.targets) ? raw.targets.slice(0, 16) : []) {
@@ -237,23 +250,58 @@ export function wrapText(text: string, width: number, maxLines = Number.POSITIVE
   return kept;
 }
 
-export type StepView = { index: number; text: string; state: "done" | "current" | "todo" };
+export type StepView = { index: number; text: string; state: "done" | "current" | "todo"; place: string | null; marked: boolean };
 
 /**
- * A quest's steps as the steps window shows them: done ones crossed off. In the quest Atlas is on, the steps before
- * Atlas's current step are done; a quest Atlas has passed is done whole; a later one has none done.
+ * The player's own ticks in the steps window: quest id, then step index, then done or not. A mark wins over where
+ * Atlas has the guide; a step marked the way Atlas already has it is no mark at all, so Atlas's progress shows again.
  */
-export function stepsView(quest: GuideQuest, current: GuideCurrent | null): StepView[] {
+export type StepMarks = Record<string, Record<string, boolean>>;
+
+/**
+ * A quest's steps with each one's state: Atlas's (done before the step it is on, the step it is on, the rest to do)
+ * unless the player ticked or unticked it in the steps window.
+ */
+export function stepsView(quest: GuideQuest, current: GuideCurrent | null, marks: StepMarks = {}): StepView[] {
+  const own = marks[quest.id] ?? {};
   return quest.steps.map((text, index) => {
-    if (quest.done) return { index, text, state: "done" };
-    if (quest.current && current && current.objectiveId === quest.id) {
-      return { index, text, state: index < current.stepIndex ? "done" : index === current.stepIndex ? "current" : "todo" };
+    let state: StepView["state"] = "todo";
+    if (quest.done) state = "done";
+    else if (quest.current && current && current.objectiveId === quest.id) {
+      state = index < current.stepIndex ? "done" : index === current.stepIndex ? "current" : "todo";
     }
-    return { index, text, state: "todo" };
+    const mark = own[String(index)];
+    const place = quest.places[index] ?? null;
+    if (mark === true) return { index, text, state: "done", place, marked: true };
+    if (mark === false && state === "done") return { index, text, state: "todo", place, marked: true };
+    return { index, text, state, place, marked: false };
   });
 }
 
-/** Which quest the steps window opens on: the one Atlas is on, else the first not done. */
+/** The marks after the player ticks (`done` true) or unticks a step; Atlas's own state for it is `atlasDone`. */
+export function markStep(marks: StepMarks, questId: string, index: number, done: boolean, atlasDone: boolean): StepMarks {
+  const own = { ...(marks[questId] ?? {}) };
+  if (done === atlasDone) delete own[String(index)];
+  else own[String(index)] = done;
+  const next = { ...marks };
+  if (Object.keys(own).length === 0) delete next[questId];
+  else next[questId] = own;
+  return next;
+}
+
+/** Stored marks as read back from the mod's storage; anything else is no marks. */
+export function parseStepMarks(raw: unknown): StepMarks {
+  const out: StepMarks = {};
+  if (!isObject(raw)) return out;
+  for (const [quest, steps] of Object.entries(raw)) {
+    if (!isObject(steps)) continue;
+    const own: Record<string, boolean> = {};
+    for (const [i, v] of Object.entries(steps)) if (/^\d+$/.test(i) && typeof v === "boolean") own[i] = v;
+    if (Object.keys(own).length > 0) out[quest] = own;
+  }
+  return out;
+}
+
 export function startQuestIndex(quests: readonly GuideQuest[]): number {
   const current = quests.findIndex((q) => q.current);
   if (current >= 0) return current;
@@ -320,4 +368,64 @@ export function stepsKeyHint(value: unknown, defaultPad = "ZL+ZR"): string {
     .join("+");
   const key = isString(v.key) && v.key.trim() !== "" ? v.key : null;
   return key ? `${padText} or ${key}` : padText;
+}
+
+/**
+ * The controller buttons the steps window opens with, read by the mod itself from the pad. Longshot 4.1's Keybinds
+ * page cannot take a controller's buttons (fixed in Longshot after 4.1), so this setting is how to choose them there.
+ * The first is none: only the keybind (its keyboard key and its controller buttons) opens the window.
+ */
+export const STEPS_PAD_CHOICES: readonly { label: string; chord: string | null }[] = [
+  { label: "Keybind only", chord: null },
+  { label: "LT+RT", chord: "zl+zr" },
+  { label: "LB+LT", chord: "l+zl" },
+  { label: "RB+RT", chord: "r+zr" },
+  { label: "View+LT", chord: "minus+zl" },
+  { label: "View+RT", chord: "minus+zr" },
+];
+
+/** The chord of a `steps_pad` choice, or null for none (or a value out of range). */
+export function stepsPadChord(choice: unknown): string | null {
+  return typeof choice === "number" && Number.isInteger(choice) ? (STEPS_PAD_CHOICES[choice]?.chord ?? null) : null;
+}
+
+/** The game's other names for a few buttons, so a chord matches whichever the pad state uses. */
+const BUTTON_ALIASES: Record<string, readonly string[]> = {
+  ls: ["ls", "lstick", "leftStick"],
+  rs: ["rs", "rstick", "rightStick"],
+  minus: ["minus", "select", "back"],
+  plus: ["plus", "start"],
+};
+
+/** A chord's buttons in one order, so "zr+zl" and "zl+zr" are the same chord. */
+export function chordKey(chord: string | null | undefined): string {
+  if (!chord) return "";
+  return chord
+    .split("+")
+    .map((b) => b.trim().toLowerCase())
+    .filter((b) => b !== "")
+    .sort()
+    .join("+");
+}
+
+/** Whether every button of a chord is held in a pad state's `buttons`. */
+export function chordHeld(buttons: unknown, chord: string | null): boolean {
+  if (!chord || !isObject(buttons)) return false;
+  const parts = chordKey(chord).split("+");
+  if (parts.length === 0 || parts[0] === "") return false;
+  return parts.every((b) => (BUTTON_ALIASES[b] ?? [b]).some((name) => buttons[name] === true));
+}
+
+/** The keybind setting's own controller chord, `{ key, pad }`'s pad, or the default. */
+export function keybindPad(value: unknown, defaultPad = "zl+zr"): string {
+  const v = isObject(value) ? value : {};
+  return isString(v.pad) && v.pad.trim() !== "" ? v.pad : defaultPad;
+}
+
+/** The pause hint's buttons: the chosen chord when the player picked one, else the keybind's. */
+export function stepsHint(keyValue: unknown, choice: unknown): string {
+  const chosen = stepsPadChord(choice);
+  if (!chosen) return stepsKeyHint(keyValue);
+  const v = isObject(keyValue) ? keyValue : isString(keyValue) ? { key: keyValue } : {};
+  return stepsKeyHint({ ...v, pad: chosen });
 }

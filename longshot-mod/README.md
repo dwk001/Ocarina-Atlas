@@ -19,7 +19,10 @@ Since 0.2.0 it also has a **quest guide**, from the same walkthrough:
 - **A Quest Guide tab** in the pause menu (after Collection): every quest, each opening to its Atlas steps.
 - **A steps window**: press F6, or ZL+ZR on a controller (both triggers, LT+RT on an Xbox pad), from any page of the pause menu or in
   play; or the **Quest steps** button on the pause menu's System page, or **Steps window** (X) on the Quest Guide
-  tab. It shows the quest Atlas is on with the done steps checked off; Left and Right switch quests.
+  tab. It shows the quest Atlas is on with the done steps checked off. Left and Right on the quest switch quests; Up
+  and Down go through the steps; A ticks a step off (or back), and the mod keeps your ticks; Right reaches the step's
+  **Details**: the whole step, where it happens, the quest's goal and what it counts, with Mark done and Back. The
+  buttons are listed at the foot of the window. B closes it.
 
 It is the same route Atlas draws on its map in walkthrough mode. The mod only reads the game's state (Link's
 position, the ground's height) and draws its own shapes. It writes nothing to the game, its memory or its saves.
@@ -79,11 +82,12 @@ In the mod's settings page (Mods tab):
   line with the step under the quest's name). Move the tracker on the HUD layout page; the game does not let a HUD
   element be dragged to a size.
 - **Quest steps window** (F6, or ZL+ZR on a controller) and **Check off nearest quest item** (F7) can be changed in the
-  Mods tab. Longshot's docs say a keybind row has two fields: the key, set from the keyboard, and a controller field
-  that records a button or a chord (select the controller field, press A, then hold the buttons and let go). If your
-  Longshot shows only the key field, it is older than that, and the controller chord stays ZL+ZR. The
-  chord is the triggers because LB and RB switch pause tabs, X and A are used on Threads of Time, and LS+RS opens
-  Progress.
+  Mods tab. In Longshot 4.1 the Keybinds page's controller field does not take a controller's buttons (it waits for a
+  keyboard key, and the value is then refused); Longshot fixed that after 4.1 (its pull request 4000). Until then,
+  **Controller buttons for the steps window** picks them: LT+RT (the default), LB+LT, RB+RT, View+LT or View+RT, read
+  by the mod itself from the pad, or Keybind only. If the hint still says LB+RB, the keybind kept a chord saved
+  earlier: select its controller field and press Delete to clear it. The default is the triggers because LB and RB
+  switch pause tabs, X and A are used on Threads of Time, and LS+RS opens Progress.
 
 How the pieces talk: Atlas writes `src/atlas-guide.json` here (the quests, their steps, where the walkthrough is,
 the quest items to find and the area's Atlas items), as it writes the route. The mod reads the game's own
@@ -98,8 +102,8 @@ What is approximate or not possible:
   highlighted on them, so the steps are in the Quest Guide tab and the steps window instead, opened from any page.
   For the same reason the window's button can't be added to the hints along the bottom of Threads of Time: a mod's
   button hints show only on its own page, so the Quest Guide tab's bottom row lists **Steps window** (X). On every
-  other pause tab the mod draws its own small "Quest steps LT+RT or F6" hint at the top right, beside the tab
-  names, clear of the game's own text. A mod can tell the pause menu is open but not which stock tab it is on, so the hint shows on all of them.
+  other pause tab the mod draws its own small "Quest steps LT+RT or F6" hint at the bottom middle of the screen,
+  hidden while the steps window is open. A mod can tell the pause menu is open but not which stock tab it is on, so the hint shows on all of them.
   Move it on the HUD layout page if it sits in a bad spot.
 - **Which actors are the quest items is a guess** until a game run confirms it (the Gorons by an actor name with
   "Goron" in it, leaving out Darunia and the shop Goron). The log names what it found on each map, on a line
@@ -157,7 +161,8 @@ in the first run. Atlas on, walkthrough mode on, the map open on the place you a
 7. **Tracker and steps.** The tracker should be a small box: the quest's name and "Free the Gorons N left", N the
    same as the game's "Gorons held captive" on Threads of Time, going down as you free them. Pause: the Quest Guide
    tab lists every quest. Press F6 or LT+RT on a controller (or the System page's Quest steps): the window opens on
-   the current quest, done steps ticked; Left and Right switch quests.
+   the current quest, done steps ticked; Left and Right switch quests, Up and Down go through the steps, A ticks one,
+   Right then A opens its Details.
 8. **Is the loading hang the mod's?** If a load hangs, note where, then try the same load once with the mod off
    (start Longshot normally instead of `mod run`). A hang without the mod is Longshot's.
 

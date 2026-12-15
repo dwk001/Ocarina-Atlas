@@ -81,6 +81,14 @@ default = "F6"
 pad = "zl+zr"
 
 [[settings]]
+id = "steps_pad"
+type = "choice"
+label = "Controller buttons for the steps window"
+help = "The controller buttons that open and close the steps window, read by the mod itself. Longshot 4.1's Keybinds page cannot take a controller's buttons yet, so pick them here. Keybind only leaves it to the Quest steps window keybind."
+options = ["Keybind only", "LT+RT", "LB+LT", "RB+RT", "View+LT", "View+RT"]
+default = 1
+
+[[settings]]
 id = "quest_check_key"
 type = "keybind"
 label = "Check off nearest quest item"

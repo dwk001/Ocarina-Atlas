@@ -26,6 +26,8 @@ const world = vi.hoisted(() => ({
   player: { position: { x: 0, y: 0, z: 0 } },
   placements: [] as unknown[],
   logs: [] as string[],
+  update: [] as Fn[],
+  buttons: {} as Record<string, boolean>,
 }))
 
 vi.mock('longshot', () => ({ has: () => true, NotFoundError: class NotFoundError extends Error {} }))
@@ -33,6 +35,7 @@ vi.mock('longshot/game', () => ({
   default: {
     mapLoading: { on: (f: Fn) => world.loading.push(f) },
     mapLoaded: { on: (f: Fn) => world.loaded.push(f) },
+    update: { on: (f: Fn) => world.update.push(f) },
   },
   paused: { on: (f: Fn) => world.paused.push(f) },
   pauseMenu: { addButton: () => ({ pressed: { on: (f: Fn) => world.systemButton.push(f) } }) },
@@ -58,6 +61,7 @@ vi.mock('longshot/log', () => {
 vi.mock('longshot/settings', () => ({ default: { get: (id: string) => world.settings[id] }, changed: { on: () => {} } }))
 vi.mock('longshot/input', () => ({
   action: (id: string) => ({ pressed: { on: (f: Fn) => (world.actions[id] ??= []).push(f) } }),
+  pad: { state: () => ({ connected: true, buttons: world.buttons }) },
 }))
 vi.mock('longshot/content', () => ({ read: { placements: async () => world.placements } }))
 vi.mock('longshot/storage', () => ({
@@ -72,6 +76,7 @@ vi.mock('longshot/ui', () => {
   return {
     Box: tag('Box'),
     Icon: tag('Icon'),
+    Pressable: tag('Pressable'),
     Scroll: tag('Scroll'),
     Text: tag('Text'),
     Window: tag('Window'),
@@ -116,7 +121,7 @@ vi.mock('longshot/ui', () => {
 })
 vi.mock('longshot/ui/kit', () => {
   const tag = (name: string) => Object.assign(() => null, { displayName: name })
-  return { Choice: tag('Choice'), Note: tag('Note'), Section: tag('Section') }
+  return { Button: tag('Button'), Choice: tag('Choice'), Note: tag('Note'), Section: tag('Section') }
 })
 // The test runner compiles TSX in its development mode (jsxDEV), the game in its own: both are stood in for here.
 vi.mock('longshot/ui/jsx-runtime', () => {
@@ -157,6 +162,31 @@ function textsOf(node: unknown, out: { text: string; maxLines: unknown }[] = [])
   return textsOf(el.props.children, out)
 }
 
+/** Every element of a stand-in primitive (by its name) in a tree, after rendering the function components. */
+function findAll(node: unknown, name: string, out: El[] = []): El[] {
+  if (node === null || node === undefined || typeof node !== 'object') return out
+  if (Array.isArray(node)) {
+    for (const n of node) findAll(n, name, out)
+    return out
+  }
+  const el = node as El
+  if (typeof el.type === 'function' && !('displayName' in el.type)) return findAll((el.type as (p: unknown) => unknown)(el.props), name, out)
+  if (typeof el.type === 'function' && (el.type as { displayName?: string }).displayName === name) out.push(el)
+  return findAll(el.props.children, name, out)
+}
+
+/** Presses a button or a step row in the window, as A would. */
+function pressOn(el: El | undefined): void {
+  if (!el) throw new Error('nothing to press')
+  ;(el.props.onPress as Fn)()
+}
+
+/** Presses a key a moment after the last press, as a player would. */
+function press(fs: Fn[] | undefined): void {
+  world.clock += 1_000
+  for (const f of fs ?? []) f()
+}
+
 const guideFile = (over: Record<string, unknown> = {}) => ({
   version: 1,
   seq: 1,
@@ -165,7 +195,16 @@ const guideFile = (over: Record<string, unknown> = {}) => ({
   current: { objectiveId: 'fire', title: 'Clear the Fire Temple', chapter: 'Adult', hint: '', stepIndex: 2, stepCount: 4, step: 'Free each Goron' },
   quests: [
     { id: 'forest', title: 'Clear the Forest Temple', chapter: 'Adult', done: true, current: false, steps: ['Get the bow'] },
-    { id: 'fire', title: 'Clear the Fire Temple', chapter: 'Adult', done: false, current: true, steps: ['Enter', 'Climb', 'Free each Goron', 'Beat Volvagia'] },
+    {
+      id: 'fire',
+      title: 'Clear the Fire Temple',
+      chapter: 'Adult',
+      done: false,
+      current: true,
+      steps: ['Enter', 'Climb', 'Free each Goron', 'Beat Volvagia'],
+      hint: 'Free the Gorons and take the Megaton Hammer.',
+      places: ['Death Mountain Crater', null, 'Fire Temple'],
+    },
   ],
   targets: [
     { id: 'fire-gorons', label: 'Free the captive Gorons', itemName: 'Goron', scene: 'FireTemple', actor: 'Goron', exclude: 'Darunia', step: 2 },
@@ -290,18 +329,115 @@ describe('the quest guide in the game', () => {
     const block = toml.split('[[settings]]').find((b) => b.includes('id = "quest_steps_key"')) ?? ''
     expect(block).toContain('default = "F6"')
     expect(block).toContain('pad = "zl+zr"')
+    const pad = toml.split('[[settings]]').find((b) => b.includes('id = "steps_pad"')) ?? ''
+    expect(pad).toContain('type = "choice"')
+    expect(pad).toContain('options = ["Keybind only", "LT+RT", "LB+LT", "RB+RT", "View+LT", "View+RT"]')
+    expect(pad).toContain('default = 1')
   })
 
   it('opens the steps window on the current quest from its key, the System button or the tab', () => {
     const win = world.mounts.find((m) => (m.options as { focus?: boolean })?.focus)
     expect(win?.open).toBe(false)
-    for (const f of world.actions.quest_steps_key ?? []) f()
+    press(world.actions.quest_steps_key)
     expect(win?.open).toBe(true)
     expect(textOf(win?.el)).toContain('Free each Goron')
-    for (const f of world.systemButton) f()
+    press(world.systemButton)
     expect(win?.open).toBe(false)
-    for (const f of world.footer) f()
+    press(world.footer)
     expect(win?.open).toBe(true)
+  })
+
+  it("takes one press seen by both the keybind and the mod's own read of the pad as one press", () => {
+    const win = world.mounts.find((m) => (m.options as { focus?: boolean })?.focus)
+    const was = win?.open
+    world.clock += 1_000
+    for (const f of world.actions.quest_steps_key ?? []) f()
+    for (const f of world.actions.quest_steps_key ?? []) f()
+    expect(win?.open).toBe(!was)
+    press([])
+    if (win?.open !== was) press(world.actions.quest_steps_key)
+    expect(win?.open).toBe(was)
+  })
+
+  it('opens and closes the steps window with the controller buttons the setting picks, on their way down', () => {
+    const win = world.mounts.find((m) => (m.options as { focus?: boolean })?.focus)
+    if (win?.open) press(world.actions.quest_steps_key)
+    expect(win?.open).toBe(false)
+    const frame = () => {
+      world.clock += 1_000
+      for (const f of world.update) f({ frame: 1, dt: 1 / 60 })
+    }
+    world.buttons = { zl: true }
+    frame()
+    expect(win?.open).toBe(false)
+    world.buttons = { zl: true, zr: true }
+    frame()
+    expect(win?.open).toBe(true)
+    frame() // still held: no second toggle
+    expect(win?.open).toBe(true)
+    world.buttons = {}
+    frame()
+    world.settings.steps_pad = 3 // RB+RT
+    world.buttons = { zl: true, zr: true }
+    frame()
+    expect(win?.open).toBe(true)
+    world.buttons = { r: true, zr: true }
+    frame()
+    expect(win?.open).toBe(false)
+    world.buttons = {}
+    world.settings.steps_pad = 0 // the keybind only
+    frame()
+    world.buttons = { r: true, zr: true }
+    frame()
+    expect(win?.open).toBe(false)
+    world.buttons = {}
+    delete world.settings.steps_pad
+  })
+
+  it('goes through the steps one row at a time, ticks one off with A, and keeps the tick for next time', () => {
+    const win = world.mounts.find((m) => (m.options as { focus?: boolean })?.focus)
+    if (!win?.open) press(world.actions.quest_steps_key)
+    const rows = findAll(win?.el, 'Pressable')
+    expect(rows.map((r) => r.props.focusKey)).toEqual(['step-0', 'step-1', 'step-2', 'step-3'])
+    // "Beat Volvagia" is still to do: A marks it done, and again marks it back.
+    pressOn(rows[3])
+    expect(world.stored.stepMarks).toEqual({ fire: { '3': true } })
+    expect(findAll(win?.el, 'Icon').map((i) => i.props.name)).toEqual(['check', 'check', 'chevron-right', 'check'])
+    // "Enter" is done by Atlas: A marks it not done.
+    pressOn(findAll(win?.el, 'Pressable')[0])
+    expect(world.stored.stepMarks).toEqual({ fire: { '0': false, '3': true } })
+    pressOn(findAll(win?.el, 'Pressable')[0])
+    pressOn(findAll(win?.el, 'Pressable')[3])
+    expect(world.stored.stepMarks).toEqual({})
+  })
+
+  it("shows a step whole in its Details, with where it happens and the quest's goal, and goes back to the list", () => {
+    const win = world.mounts.find((m) => (m.options as { focus?: boolean })?.focus)
+    if (!win?.open) press(world.actions.quest_steps_key)
+    const details = findAll(win?.el, 'Button').filter((b) => textOf(b.props.children) === 'Details')
+    expect(details).toHaveLength(4)
+    pressOn(details[2])
+    const text = textOf(win?.el)
+    expect(text).toContain('Step 3 of 4, the one you are on')
+    expect(text).toContain('Where: Fire Temple')
+    expect(text).toContain('Goal: Free the Gorons and take the Megaton Hammer.')
+    expect(text).toContain('Free the captive Gorons:')
+    const buttons = findAll(win?.el, 'Button')
+    expect(buttons.map((b) => textOf(b.props.children))).toEqual(['Mark done', 'Back to steps'])
+    pressOn(buttons[0])
+    expect(world.stored.stepMarks).toEqual({ fire: { '2': true } })
+    expect(textOf(win?.el)).toContain('Mark not done')
+    pressOn(findAll(win?.el, 'Button')[0])
+    expect(world.stored.stepMarks).toEqual({})
+    pressOn(findAll(win?.el, 'Button')[1])
+    expect(findAll(win?.el, 'Pressable')).toHaveLength(4)
+    expect(findAll(win?.el, 'Pressable')[2]?.props.autoFocus).toBe(true)
+  })
+
+  it('says at the foot of the window which buttons do what', () => {
+    const win = world.mounts.find((m) => (m.options as { focus?: boolean })?.focus)
+    if (!win?.open) press(world.actions.quest_steps_key)
+    expect(textOf(win?.el)).toContain('Up and Down: steps   A: tick   Right: Details   B: close')
   })
 
   // The game draws a component again only when its props change (ui.md, "A big tree over a few frames"). The steps
@@ -310,7 +446,7 @@ describe('the quest guide in the game', () => {
   it('hands the steps window, the tab and the tracker new props on each redraw, so the game draws them again', () => {
     const win = world.mounts.find((m) => (m.options as { focus?: boolean })?.focus)
     const first = win?.first as El
-    if (!win?.open) for (const f of world.actions.quest_steps_key ?? []) f()
+    if (!win?.open) press(world.actions.quest_steps_key)
     const now = win?.el as El
     expect(now.type).toBe(first.type)
     expect(now.props).not.toEqual(first.props)
@@ -324,10 +460,22 @@ describe('the quest guide in the game', () => {
 
   it('names the steps buttons in its own hint while the game is paused, but not on its own tab', () => {
     const hint = world.mounts.find((m) => (m.options as { id?: string })?.id === 'steps-hint')
-    expect(hint?.options).toMatchObject({ surface: 'hud', region: 'top-right', hideWithGame: false })
-    world.settings.quest_steps_key = { key: 'F6', pad: 'zl+zr' }
+    expect(hint?.options).toMatchObject({ surface: 'hud', region: 'bottom', hideWithGame: false })
+    const win = world.mounts.find((m) => (m.options as { focus?: boolean })?.focus)
+    if (win?.open) press(world.actions.quest_steps_key)
+    world.settings.quest_steps_key = { key: 'F6', pad: 'l+r' }
     for (const f of world.paused) f({ game: true, paused: true })
     expect(textOf(hint?.el)).toContain('Quest steps')
+    // The buttons the setting picks (LT+RT unless the player picks others), not a chord saved in the keybind.
+    expect(textOf(hint?.el)).toContain('LT+RT or F6')
+    world.settings.steps_pad = 0
+    for (const f of world.paused) f({ game: true, paused: true })
+    expect(textOf(hint?.el)).toContain('LB+RB or F6')
+    delete world.settings.steps_pad
+    // Hidden while the steps window is open.
+    press(world.actions.quest_steps_key)
+    expect(textOf(hint?.el).trim()).toBe('')
+    press(world.actions.quest_steps_key)
     expect(textOf(hint?.el)).toContain('LT+RT or F6')
     world.pageActive = true
     for (const f of world.paused) f({ game: true, paused: true })
