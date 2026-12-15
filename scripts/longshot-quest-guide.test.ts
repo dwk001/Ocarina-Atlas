@@ -22,6 +22,7 @@ const world = vi.hoisted(() => ({
   actions: {} as Record<string, Fn[]>,
   pageBody: null as unknown,
   footer: [] as Fn[],
+  enter: [] as Fn[],
   systemButton: [] as Fn[],
   player: { position: { x: 0, y: 0, z: 0 } },
   placements: [] as unknown[],
@@ -112,7 +113,7 @@ vi.mock('longshot/ui', () => {
         world.pageBody = el
         return { update: (next: unknown) => (world.pageBody = next) }
       },
-      onEnter: { on: () => {} },
+      onEnter: { on: (f: Fn) => world.enter.push(f) },
       onExit: { on: () => {} },
       isActive: () => world.pageActive,
       addFooterButton: () => ({ pressed: { on: (f: Fn) => world.footer.push(f) } }),
@@ -300,10 +301,11 @@ describe('the quest guide in the game', () => {
     expect(markers.map((m) => m.state)).toEqual(['done', 'done'])
   })
 
-  it('lists every quest on the Quest Guide tab', () => {
-    const text = textOf(world.pageBody)
-    expect(text).toContain('Clear the Forest Temple')
-    expect(text).toContain('Clear the Fire Temple')
+  it('lets every quest be picked on the Quest Guide tab, starting on the one the guide is on', () => {
+    const choice = findAll(world.pageBody, 'Choice')[0]
+    expect(choice?.props.options).toEqual(['Clear the Forest Temple (done)', 'Clear the Fire Temple'])
+    expect(choice?.props.value).toBe(1)
+    expect(textOf(world.pageBody)).toContain('Free each Goron')
   })
 
   it('stacks each step as one-line texts on the Quest Guide tab, so a long step cannot draw over the next', async () => {
@@ -335,7 +337,7 @@ describe('the quest guide in the game', () => {
     expect(pad).toContain('default = 1')
   })
 
-  it('opens the steps window on the current quest from its key, the System button or the tab', () => {
+  it('opens the steps window on the current quest from its key or the System button', () => {
     const win = world.mounts.find((m) => (m.options as { focus?: boolean })?.focus)
     expect(win?.open).toBe(false)
     press(world.actions.quest_steps_key)
@@ -343,8 +345,10 @@ describe('the quest guide in the game', () => {
     expect(textOf(win?.el)).toContain('Free each Goron')
     press(world.systemButton)
     expect(win?.open).toBe(false)
-    press(world.footer)
+    press(world.systemButton)
     expect(win?.open).toBe(true)
+    // The tab's own bar has no button for it: the steps are on the tab itself.
+    expect(world.footer).toEqual([])
   })
 
   it("takes one press seen by both the keybind and the mod's own read of the pad as one press", () => {
@@ -458,32 +462,42 @@ describe('the quest guide in the game', () => {
     expect((tracker.el as El).props).not.toEqual(before.props)
   })
 
-  it('names the steps buttons in its own hint while the game is paused, but not on its own tab', () => {
-    const hint = world.mounts.find((m) => (m.options as { id?: string })?.id === 'steps-hint')
-    expect(hint?.options).toMatchObject({ surface: 'hud', region: 'bottom', hideWithGame: false })
+  it('draws no steps hint over the pause menu', () => {
+    expect(world.mounts.find((m) => (m.options as { id?: string })?.id === 'steps-hint')).toBeUndefined()
+    expect(world.paused).toEqual([])
+  })
+
+  it('goes through the steps on the Quest Guide tab, ticks one with A, and opens its Details there', () => {
     const win = world.mounts.find((m) => (m.options as { focus?: boolean })?.focus)
     if (win?.open) press(world.actions.quest_steps_key)
-    world.settings.quest_steps_key = { key: 'F6', pad: 'l+r' }
-    for (const f of world.paused) f({ game: true, paused: true })
-    expect(textOf(hint?.el)).toContain('Quest steps')
-    // The buttons the setting picks (LT+RT unless the player picks others), not a chord saved in the keybind.
-    expect(textOf(hint?.el)).toContain('LT+RT or F6')
-    world.settings.steps_pad = 0
-    for (const f of world.paused) f({ game: true, paused: true })
-    expect(textOf(hint?.el)).toContain('LB+RB or F6')
-    delete world.settings.steps_pad
-    // Hidden while the steps window is open.
-    press(world.actions.quest_steps_key)
-    expect(textOf(hint?.el).trim()).toBe('')
-    press(world.actions.quest_steps_key)
-    expect(textOf(hint?.el)).toContain('LT+RT or F6')
-    world.pageActive = true
-    for (const f of world.paused) f({ game: true, paused: true })
-    expect(textOf(hint?.el).trim()).toBe('')
-    world.pageActive = false
-    for (const f of world.paused) f({ game: false, paused: false })
-    expect(textOf(hint?.el).trim()).toBe('')
-    delete world.settings.quest_steps_key
+    press(world.enter)
+    const rows = findAll(world.pageBody, 'Pressable')
+    expect(rows.map((r) => r.props.focusKey)).toEqual(['step-0', 'step-1', 'step-2', 'step-3'])
+    expect(textOf(world.pageBody)).toContain('Up and Down: steps   A: tick   Right: Details')
+    pressOn(rows[3])
+    expect(world.stored.stepMarks).toEqual({ fire: { '3': true } })
+    expect(findAll(world.pageBody, 'Icon').map((i) => i.props.name)).toEqual(['check', 'check', 'chevron-right', 'check'])
+    expect(findAll(world.pageBody, 'Pressable')[3]?.props.autoFocus).toBe(true)
+    pressOn(findAll(world.pageBody, 'Pressable')[3])
+    expect(world.stored.stepMarks).toEqual({})
+    const details = findAll(world.pageBody, 'Button').filter((b) => textOf(b.props.children) === 'Details')
+    pressOn(details[2])
+    expect(textOf(world.pageBody)).toContain('Step 3 of 4, the one you are on')
+    expect(textOf(world.pageBody)).toContain('A: press')
+    expect(findAll(world.pageBody, 'Choice')).toHaveLength(0)
+    const back = findAll(world.pageBody, 'Button').find((b) => textOf(b.props.children) === 'Back to steps')
+    pressOn(back)
+    expect(findAll(world.pageBody, 'Pressable')).toHaveLength(4)
+    expect(findAll(world.pageBody, 'Pressable')[2]?.props.autoFocus).toBe(true)
+  })
+
+  it('switches quests on the tab, and goes back to the current quest on the next visit', () => {
+    findAll(world.pageBody, 'Choice')[0]?.props.onChange(0)
+    expect(findAll(world.pageBody, 'Choice')[0]?.props.value).toBe(0)
+    expect(textOf(world.pageBody)).not.toContain('Free each Goron')
+    press(world.enter)
+    expect(findAll(world.pageBody, 'Choice')[0]?.props.value).toBe(1)
+    expect(textOf(world.pageBody)).toContain('Free each Goron')
   })
 
   it('hides the markers when Atlas stops writing', async () => {

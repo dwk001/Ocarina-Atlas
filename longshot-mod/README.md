@@ -15,14 +15,15 @@ Since 0.2.0 it also has a **quest guide**, from the same walkthrough:
 - **Atlas items on the map**: Atlas's Gold Skulltulas, Pieces of Heart, Heart Containers, beans, fairies and
   bottles for the area Link is in, on the pause map and the minimap, checked off once Atlas has them as collected.
 - **A quest tracker** in a small box at the side of the screen: the quest's name and one line an objective with
-  its count, like "Free the carpenters 3/4" or "Free the Gorons 5 left". The step's full text is in the steps window, not the tracker.
-- **A Quest Guide tab** in the pause menu (after Collection): every quest, each opening to its Atlas steps.
-- **A steps window**: press F6, or ZL+ZR on a controller (both triggers, LT+RT on an Xbox pad), from any page of the pause menu or in
-  play; or the **Quest steps** button on the pause menu's System page, or **Steps window** (X) on the Quest Guide
-  tab. It shows the quest Atlas is on with the done steps checked off. Left and Right on the quest switch quests; Up
-  and Down go through the steps; A ticks a step off (or back), and the mod keeps your ticks; Right reaches the step's
-  **Details**: the whole step, where it happens, the quest's goal and what it counts, with Mark done and Back. The
-  buttons are listed at the foot of the window. B closes it.
+  its count, like "Free the carpenters 3/4" or "Free the Gorons 5 left". The step's full text is on the Quest Guide tab, not the tracker.
+- **A Quest Guide tab** in the pause menu (after Collection), the home for the steps. It opens on the quest Atlas is
+  on with the done steps checked off. Left and Right on the quest switch quests; Up and Down go through the steps; A
+  ticks a step off (or back), and the mod keeps your ticks; Right reaches the step's **Details**: the whole step,
+  where it happens, the quest's goal and what it counts, with Mark done and Back to steps. The buttons are listed at
+  the foot of the tab.
+- **A steps window** with the same steps, a backup for a game build without mod tabs: F6, or ZL+ZR on a controller
+  (both triggers, LT+RT on an Xbox pad), or the **Quest steps** button on the pause menu's System page. Nothing on
+  screen points to it. B closes it.
 
 It is the same route Atlas draws on its map in walkthrough mode. The mod only reads the game's state (Link's
 position, the ground's height) and draws its own shapes. It writes nothing to the game, its memory or its saves.
@@ -85,7 +86,7 @@ In the mod's settings page (Mods tab):
   Mods tab. In Longshot 4.1 the Keybinds page's controller field does not take a controller's buttons (it waits for a
   keyboard key, and the value is then refused); Longshot fixed that after 4.1 (its pull request 4000). Until then,
   **Controller buttons for the steps window** picks them: LT+RT (the default), LB+LT, RB+RT, View+LT or View+RT, read
-  by the mod itself from the pad, or Keybind only. If the hint still says LB+RB, the keybind kept a chord saved
+  by the mod itself from the pad, or Keybind only. If LB+RB still opens it, the keybind kept a chord saved
   earlier: select its controller field and press Delete to clear it. The default is the triggers because LB and RB
   switch pause tabs, X and A are used on Threads of Time, and LS+RS opens Progress.
 
@@ -99,12 +100,10 @@ elsewhere.
 What is approximate or not possible:
 
 - **Threads of Time itself can't be changed.** A mod cannot change the game's own pause pages or tell which row is
-  highlighted on them, so the steps are in the Quest Guide tab and the steps window instead, opened from any page.
-  For the same reason the window's button can't be added to the hints along the bottom of Threads of Time: a mod's
-  button hints show only on its own page, so the Quest Guide tab's bottom row lists **Steps window** (X). On every
-  other pause tab the mod draws its own small "Quest steps LT+RT or F6" hint at the bottom middle of the screen,
-  hidden while the steps window is open. A mod can tell the pause menu is open but not which stock tab it is on, so the hint shows on all of them.
-  Move it on the HUD layout page if it sits in a bad spot.
+  highlighted on them, so the steps are on the mod's own Quest Guide tab, next to it: LB and RB reach it as they do
+  any tab. The mod draws no hint over the game's own tabs.
+- **Whether the D-pad and A reach a mod's pause tab is not in Longshot 4.1's docs.** If Up, Down and A do nothing on
+  the Quest Guide tab, the steps window (F6 or LT+RT) has the same list and is known to take them.
 - **Which actors are the quest items is a guess** until a game run confirms it (the Gorons by an actor name with
   "Goron" in it, leaving out Darunia and the shop Goron). The log names what it found on each map, on a line
   starting `Atlas Quest Guide: FireTemple:`, and the actor names like it, so a wrong guess can be fixed in
@@ -159,10 +158,9 @@ in the first run. Atlas on, walkthrough mode on, the map open on the place you a
    the same numbered dots. Free one, press F7 beside it: its marker should turn to the done look, and Atlas's
    checklist tick it within a few seconds.
 7. **Tracker and steps.** The tracker should be a small box: the quest's name and "Free the Gorons N left", N the
-   same as the game's "Gorons held captive" on Threads of Time, going down as you free them. Pause: the Quest Guide
-   tab lists every quest. Press F6 or LT+RT on a controller (or the System page's Quest steps): the window opens on
-   the current quest, done steps ticked; Left and Right switch quests, Up and Down go through the steps, A ticks one,
-   Right then A opens its Details.
+   same as the game's "Gorons held captive" on Threads of Time, going down as you free them. Pause and go to the
+   Quest Guide tab: it opens on the current quest, done steps ticked; Left and Right switch quests, Up and Down go
+   through the steps, A ticks one, Right then A opens its Details. No "Quest steps" hint shows on the other tabs.
 8. **Is the loading hang the mod's?** If a load hangs, note where, then try the same load once with the mod off
    (start Longshot normally instead of `mod run`). A hang without the mod is Longshot's.
 
