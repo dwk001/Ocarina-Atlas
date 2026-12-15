@@ -663,7 +663,8 @@ function StepDetails({ quest, index }: { quest: GuideQuest; index: number }) {
         </Text>
       ) : null}
       <Box style={s.detailButtons}>
-        <Button variant="primary" focusKey="detail-mark" autoFocus onPress={() => toggleStep(quest, index)}>
+        {/* The primary style could draw its label dark on a clear fill. Both buttons share the plain style now. */}
+        <Button focusKey="detail-mark" autoFocus onPress={() => toggleStep(quest, index)}>
           {step.state === "done" ? "Mark not done" : "Mark done"}
         </Button>
         <Button focusKey="detail-back" onPress={() => showDetails(null)}>
