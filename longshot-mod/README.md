@@ -15,7 +15,7 @@ Since 0.2.0 it also has a **quest guide**, from the same walkthrough:
 - **Atlas items on the map**: Atlas's Gold Skulltulas, Pieces of Heart, Heart Containers, beans, fairies and
   bottles for the area Link is in, on the pause map and the minimap, checked off once Atlas has them as collected.
 - **A quest tracker** in a small box at the side of the screen: the quest's name and one line an objective with
-  its count, like "Free the captive Gorons 3/6". The step's full text is in the steps window, not the tracker.
+  its count, like "Free the Gorons 3/6". The step's full text is in the steps window, not the tracker.
 - **A Quest Guide tab** in the pause menu (after Collection): every quest, each opening to its Atlas steps.
 - **A steps window**: press F6, or L+R on a controller (hold L, press R), from any page of the pause menu or in
   play; or the **Quest steps** button on the pause menu's System page, or **Steps window** (X) on the Quest Guide

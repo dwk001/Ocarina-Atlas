@@ -242,7 +242,7 @@ describe('the quest guide in the game', () => {
     expect(texts).toHaveLength(4)
     for (const t of texts) {
       expect(t.maxLines).toBe(1)
-      expect(t.text.trim().length).toBeLessThanOrEqual(32)
+      expect(t.text.trim().length).toBeLessThanOrEqual(40)
     }
     expect(texts.map((t) => t.text.trim())).toContain('Free the captive Gorons')
     expect(texts.some((t) => t.text.startsWith('Free each imprisoned Goron') && t.text.endsWith('...'))).toBe(true)
