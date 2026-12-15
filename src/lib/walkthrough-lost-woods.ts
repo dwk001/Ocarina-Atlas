@@ -28,6 +28,9 @@ const edges = [
   [5, 15], [1, 16], [2, 17], [3, 18],
 ] as const
 type JunctionId = (typeof edges)[number][number]
+
+/** The junction lines as map segments, so a planner can walk the woods the way the map draws them. */
+export const lostWoodsCorridors: readonly (readonly [Fraction, Fraction])[] = edges.map(([a, b]) => [junctions[a], junctions[b]])
 const aspect = .8269
 
 function distanceSquared(a: Fraction, b: Fraction) {

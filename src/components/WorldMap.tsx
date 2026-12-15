@@ -19,6 +19,7 @@ import { GlobalStatsDrawer } from './GlobalStatsDrawer'
 import { LanguageSelector } from './LanguageSelector'
 import { LichiiStatusPanel } from './LichiiStatusPanel'
 import { Walkthrough } from './Walkthrough'
+import { WorldRouteOverlay } from './WalkthroughRoute'
 import { PeopleControl } from './AtlasPeople'
 import { MapViewport, type MapViewportHandle } from './MapViewport'
 import { LivePlayerPin } from './PlayerPin'
@@ -414,6 +415,7 @@ export function WorldMap() {
             onSelect={handleSelectPlace}
           />
         ))}
+        <WorldRouteOverlay state={tracker.state} />
         {hasPlayerPin && (
           <LivePlayerPin
             mode="world"

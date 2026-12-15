@@ -72,6 +72,7 @@ import { ItemDetail } from './ItemDetail'
 import { LanguageSelector } from './LanguageSelector'
 import { LichiiStatusPanel } from './LichiiStatusPanel'
 import { Walkthrough, enabledSlot } from './Walkthrough'
+import { ZoneRouteOverlay } from './WalkthroughRoute'
 import { GuideRequirements, MapGuideIndex, useGuideEntryId } from './WalkthroughWiki'
 import { PeopleControl, PeopleMarkers } from './AtlasPeople'
 import { getPinReward } from '../lib/walkthrough-detours'
@@ -1284,7 +1285,7 @@ function MappedPlace({
                     onCreate={createPin}
                   />
                 )}
-                <PeopleMarkers zone={place.slug} mapId={map.id} age={tracker.state.age} projection={projection} />
+                <PeopleMarkers zone={place.slug} mapId={map.id} age={tracker.state.age} projection={projection} state={tracker.state} />
                 {renderPinPopover(projection)}
               </>
             )}
@@ -1311,6 +1312,7 @@ function MappedPlace({
                 onSelect={() => toggleSelection({ kind: 'custom', id: pin.id, mapId: map.id })}
               />
             ))}
+            <ZoneRouteOverlay state={tracker.state} place={place} mapId={map.id} />
             {isPlayerInPlace && playerMapId === map.id && (
               <LivePlayerPin
                 mode="place"
