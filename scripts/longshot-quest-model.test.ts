@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   actorSummary,
+  formatCount,
   isChecked,
   itemMarkers,
   markerId,
   matchTargets,
   parseGuideFile,
   sceneOf,
+  trackerLine,
   type GuideTarget,
 } from '../longshot-mod/mod/quest-model.ts'
 
@@ -86,12 +88,25 @@ describe('matchTargets', () => {
   })
 })
 
-describe('isChecked', () => {
-  it('counts a quest item done when the game says so or it was ticked in Atlas', () => {
-    const one = { key: '00000000000000aa', x: 0, y: 0, z: 0, done: false }
-    expect(isChecked(gorons, one, [])).toBe(false)
-    expect(isChecked(gorons, one, ['fire-gorons:00000000000000aa'])).toBe(true)
-    expect(isChecked(gorons, { ...one, done: true }, [])).toBe(true)
+describe('trackerLine', () => {
+  const found = [
+    { key: '00000000000000aa', x: 0, y: 0, z: 0, done: false },
+    { key: '00000000000000bb', x: 0, y: 0, z: 0, done: true },
+    { key: '00000000000000cc', x: 0, y: 0, z: 0, done: false },
+  ]
+  it('counts the game-done and ticked targets out of those found', () => {
+    const line = trackerLine(gorons, found, ['fire-gorons:00000000000000aa'])
+    expect(formatCount(line)).toBe('2/3')
+    expect(line.complete).toBe(false)
+    expect(isChecked(gorons, found[2]!, [])).toBe(false)
+  })
+  it('uses the known total and the game count when there is one', () => {
+    const line = trackerLine({ ...gorons, expected: 4 }, found, [], 4)
+    expect(formatCount(line)).toBe('4/4')
+    expect(line.complete).toBe(true)
+  })
+  it('shows only the count before anything is found', () => {
+    expect(formatCount(trackerLine(gorons, [], []))).toBe('0')
   })
 })
 

@@ -1,9 +1,10 @@
 // Runs the Longshot mod's quest guide (quest-guide.tsx) against a small stand-in for the game: Atlas's guide file in,
-// map markers and the stored quest items out. The real check is a run in the game
+// map markers, the stored quest items and the tracker out. The real check is a run in the game
 // (see longshot-mod/README.md).
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 type Fn = (...args: unknown[]) => void
+type El = { type: unknown; props: Record<string, unknown> }
 
 const world = vi.hoisted(() => ({
   file: null as unknown,
@@ -13,6 +14,7 @@ const world = vi.hoisted(() => ({
   loading: [] as Fn[],
   layers: {} as Record<string, unknown[]>,
   stored: {} as Record<string, unknown>,
+  mounts: [] as { el: unknown; options: unknown; open: boolean }[],
   actions: {} as Record<string, Fn[]>,
   player: { position: { x: 0, y: 0, z: 0 } },
   placements: [] as unknown[],
@@ -56,7 +58,49 @@ vi.mock('longshot/map', () => ({
   layer: (name: string) => ({ set: (markers: unknown[]) => (world.layers[name] = markers) }),
   pageAt: () => ({ page: 'FireTemple', floor: 1 }),
 }))
+vi.mock('longshot/ui', () => {
+  const tag = (name: string) => Object.assign(() => null, { displayName: name })
+  return {
+    Box: tag('Box'),
+    Icon: tag('Icon'),
+    Text: tag('Text'),
+    styles: (o: Record<string, unknown>) => Object.fromEntries(Object.keys(o).map((k) => [k, k])),
+    mount: (el: unknown, options: unknown) => {
+      const m = { el, options, open: false }
+      world.mounts.push(m)
+      return {
+        update: (next: unknown) => (m.el = next),
+        open: () => (m.open = true),
+        close: () => (m.open = false),
+        get isOpen() {
+          return m.open
+        },
+      }
+    },
+  }
+})
+// The test runner compiles TSX in its development mode (jsxDEV), the game in its own: both are stood in for here.
+vi.mock('longshot/ui/jsx-runtime', () => {
+  const jsx = (type: unknown, props: Record<string, unknown>) => ({ type, props })
+  return { jsx, jsxs: jsx, Fragment: 'Fragment' }
+})
+vi.mock('longshot/ui/jsx-dev-runtime', () => {
+  const jsxDEV = (type: unknown, props: Record<string, unknown>) => ({ type, props })
+  return { jsxDEV, Fragment: 'Fragment' }
+})
+
 const flush = () => new Promise((r) => setTimeout(r, 0))
+
+/** Renders an element tree's function components (not the stand-in primitives) and gives all the text in it. */
+function textOf(node: unknown): string {
+  if (node === null || node === undefined || typeof node === 'boolean') return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join(' ')
+  const el = node as El
+  if (typeof el.type === 'function' && !('displayName' in el.type)) return textOf((el.type as (p: unknown) => unknown)(el.props))
+  const own = [el.props.title, el.props.label, el.props.options].filter((v) => v !== undefined)
+  return [...own.map(textOf), textOf(el.props.children)].join(' ')
+}
 
 const guideFile = (over: Record<string, unknown> = {}) => ({
   version: 1,
@@ -111,6 +155,15 @@ describe('the quest guide in the game', () => {
     const items = world.layers['atlas-items'] as { id: string; icon: { file?: string } }[]
     expect(items.map((m) => m.id)).toEqual(['i:gs-fire-1'])
     expect(items[0]?.icon.file).toBe('images/item-skulltula.png')
+  })
+
+  it('shows the quest, its step and the count on the tracker', () => {
+    const hud = world.mounts.find((m) => (m.options as { surface?: string })?.surface === 'hud')
+    const text = textOf(hud?.el)
+    expect(text).toContain('Clear the Fire Temple')
+    expect(text).toContain('Free each Goron')
+    expect(text).toContain('Free the captive Gorons')
+    expect(text).toContain('1/2')
   })
 
   it('checks off the nearest quest item with its key, and Atlas sees it', () => {

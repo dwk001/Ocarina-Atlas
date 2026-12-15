@@ -169,6 +169,20 @@ export function isChecked(target: GuideTarget, found: FoundTarget, ticks: readon
   return found.done || ticks.includes(`${target.id}:${found.key}`);
 }
 
+export type TrackerLine = { label: string; done: number; total: number | null; complete: boolean };
+
+/** One line a target: "Free the captive Gorons", 3 of 6. The total is the known one, else how many were found. */
+export function trackerLine(target: GuideTarget, found: readonly FoundTarget[], ticks: readonly string[], counted?: number): TrackerLine {
+  const checked = found.filter((f) => isChecked(target, f, ticks)).length;
+  const done = Math.max(checked, counted ?? 0);
+  const total = target.expected ?? (found.length > 0 ? found.length : null);
+  return { label: target.label, done, total, complete: total !== null && done >= total };
+}
+
+export function formatCount(line: TrackerLine): string {
+  return line.total === null ? `${line.done}` : `${line.done}/${line.total}`;
+}
+
 /** The game map icon each kind of Atlas item is drawn with, when its own PNG cannot be used. */
 export const ITEM_GAME_ICON = "MapIconTreasure_00";
 
