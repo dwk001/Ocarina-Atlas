@@ -352,13 +352,13 @@ const s = styles({
   lineText: { color: "$ink", fontSize: "$text.small", flexGrow: 1 },
   count: { color: "$inkBright", fontSize: "$text.small", fontWeight: "bold", fontVariantNumeric: "tabular" },
   doneText: { color: "$muted", fontSize: "$text.small", flexGrow: 1 },
-  stepRow: { flexDirection: "row", gap: "$space.2", alignItems: "flex-start", padding: { top: 4, bottom: 4 } },
+  stepRow: { flexDirection: "row", gap: "$space.2", alignItems: "flexStart", padding: { top: 4, bottom: 4 } },
   stepTodo: { color: "$ink", flexGrow: 1, flexShrink: 1 },
   stepDone: { color: "$muted", flexGrow: 1, flexShrink: 1 },
   stepNow: { color: "$accent", fontWeight: "bold", flexGrow: 1, flexShrink: 1 },
   mark: { size: { width: 20, height: 20 }, color: "$good" },
   bullet: { size: { width: 20, height: 20 }, color: "$muted" },
-  body: { flexDirection: "column", gap: "$space.2", size: { width: "100%", height: "100%" } },
+  body: { flexDirection: "column", gap: "$space.2", flexGrow: 1 },
   scroll: { flexGrow: 1, gap: "$space.1" },
 });
 
