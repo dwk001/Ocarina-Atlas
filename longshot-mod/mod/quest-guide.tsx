@@ -431,6 +431,7 @@ const s = styles({
   hud: { flexDirection: "column", gap: "$space.1", padding: "$space.3", background: "$shade", borderRadius: "$radius", maxSize: { width: 520 } },
   quest: { color: "$accent", fontSize: "$text.body", fontWeight: "bold" },
   step: { color: "$ink", fontSize: "$text.small" },
+  waiting: { color: "$muted", fontSize: "$text.small" },
   line: { flexDirection: "row", gap: "$space.2", alignItems: "center" },
   lineText: { color: "$ink", fontSize: "$text.small", flexGrow: 1 },
   count: { color: "$inkBright", fontSize: "$text.small", fontWeight: "bold", fontVariantNumeric: "tabular" },
@@ -497,8 +498,22 @@ const TRACKER_CHARS = 40;
  * text cut to fit, because the game sizes a wrapping text as one line high and the next row then draws over it.
  */
 function Tracker({ showStep }: { showStep: boolean; rev: number }) {
-  const current = guide?.current;
-  if (!current) return <Box />;
+  const current = fresh() ? guide?.current : null;
+  if (!current) {
+    // Atlas stopped sending (its link to the game dropped, or it closed): the last quest stays up for a while, and the
+    // line under it says why its counts are not moving, rather than the tracker vanishing in the middle of play.
+    if (!lastQuest) return <Box />;
+    return (
+      <Box style={s.hud} density={Math.min(1, Math.max(0.5, setting("tracker_size", 80) / 100))}>
+        <Text style={s.quest} maxLines={1}>
+          {wrapText(lastQuest, TRACKER_CHARS, 1)[0] ?? ""}
+        </Text>
+        <Text style={s.waiting} maxLines={1}>
+          Waiting for Atlas
+        </Text>
+      </Box>
+    );
+  }
   const lines = trackerLines();
   const step = current.step && (showStep || lines.length === 0) ? wrapText(current.step, TRACKER_CHARS, 1)[0] : undefined;
   return (
@@ -531,9 +546,34 @@ let hud: ReturnType<typeof mount> | null = null;
 // The game's own HUD is hidden in the pause menu, so the tracker is too: over the menu it covered the tab's buttons.
 let gamePaused = false;
 
+/** How long the last quest stays on the tracker after Atlas stops sending, marked as waiting. */
+const HOLD_MS = 5 * 60_000;
+let lastQuest: string | null = null;
+let lastQuestAt = 0;
+
+/** What the game is doing ("play", "paused", "loading", "movie"), or null where this build cannot say. */
+function gameMode(): string | null {
+  try {
+    const mode = (game as unknown as { state?: () => { mode?: string } | null }).state?.()?.mode;
+    return typeof mode === "string" ? mode : null;
+  } catch {
+    return null;
+  }
+}
+
 function drawTracker(): void {
   if (!hud) return;
-  const on = setting("tracker", true) && fresh() && !gamePaused;
+  // The pause event can be missed (a pause that began before the mod started listening, or a reload under it), which
+  // left the tracker hidden in play: the game's own mode puts that right.
+  if (gamePaused && gameMode() === "play") gamePaused = false;
+  const current = fresh() ? guide?.current : null;
+  if (current) {
+    lastQuest = current.title;
+    lastQuestAt = time.now();
+  } else if (lastQuest && time.now() - lastQuestAt >= HOLD_MS) {
+    lastQuest = null;
+  }
+  const on = setting("tracker", true) && (current || lastQuest) && !gamePaused;
   hud.update(on ? <Tracker showStep={setting("tracker_step", false)} rev={++rev} /> : <Box />);
 }
 

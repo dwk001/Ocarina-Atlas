@@ -29,6 +29,7 @@ const world = vi.hoisted(() => ({
   logs: [] as string[],
   update: [] as Fn[],
   buttons: {} as Record<string, boolean>,
+  mode: null as string | null,
 }))
 
 vi.mock('longshot', () => ({ has: () => true, NotFoundError: class NotFoundError extends Error {} }))
@@ -37,6 +38,7 @@ vi.mock('longshot/game', () => ({
     mapLoading: { on: (f: Fn) => world.loading.push(f) },
     mapLoaded: { on: (f: Fn) => world.loaded.push(f) },
     update: { on: (f: Fn) => world.update.push(f) },
+    state: () => (world.mode ? { mode: world.mode } : null),
   },
   paused: { on: (f: Fn) => world.paused.push(f) },
   pauseMenu: { addButton: () => ({ pressed: { on: (f: Fn) => world.systemButton.push(f) } }) },
@@ -520,5 +522,33 @@ describe('the quest guide in the game', () => {
     await flush()
     expect(world.layers['atlas-quest-targets']).toEqual([])
     expect(world.layers['atlas-items']).toEqual([])
+  })
+
+  it('keeps the last quest on the tracker for a while when Atlas stops, saying it waits for Atlas', () => {
+    const tracker = world.mounts.find((m) => (m.options as { id?: string })?.id === 'tracker')
+    if (!tracker) throw new Error('no tracker')
+    for (const f of world.every) f()
+    expect(textOf(tracker.el)).toContain('Waiting for Atlas')
+    expect(textOf(tracker.el)).not.toContain('0/9')
+    world.clock += 6 * 60_000
+    for (const f of world.every) f()
+    expect(textOf(tracker.el)).toBe('')
+  })
+
+  it('shows the tracker again in play when the end of a pause was missed', async () => {
+    const tracker = world.mounts.find((m) => (m.options as { id?: string })?.id === 'tracker')
+    if (!tracker) throw new Error('no tracker')
+    world.file = guideFile({ seq: 3, updatedAt: world.clock })
+    for (const f of world.every) f()
+    await flush()
+    for (const f of world.paused) f({ game: true })
+    world.mode = 'paused'
+    for (const f of world.every) f()
+    expect(textOf(tracker.el)).toBe('')
+    world.mode = 'play'
+    for (const f of world.every) f()
+    expect(textOf(tracker.el)).not.toBe('')
+    expect(textOf(tracker.el)).not.toContain('Waiting for Atlas')
+    world.mode = null
   })
 })
