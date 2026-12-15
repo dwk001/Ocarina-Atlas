@@ -191,10 +191,10 @@ describe('stepsKeyHint', () => {
   })
 
   it("falls back to the mod's own chord, and leaves out a key the player cleared", () => {
-    expect(stepsKeyHint({ key: 'F6', pad: null })).toBe('LT+RT or F6')
+    expect(stepsKeyHint({ key: 'F6', pad: null })).toBe('LB+RB or F6')
     expect(stepsKeyHint({ key: '', pad: 'Minus' })).toBe('View')
-    expect(stepsKeyHint(null)).toBe('LT+RT')
-    expect(stepsKeyHint('F6')).toBe('LT+RT or F6')
+    expect(stepsKeyHint(null)).toBe('LB+RB')
+    expect(stepsKeyHint('F6')).toBe('LB+RB or F6')
   })
 })
 
@@ -236,7 +236,7 @@ describe('the steps window', () => {
   })
 
   it("matches the setting's controller buttons against the pad, whatever the order or the stick names", () => {
-    expect(stepsPadChord(1)).toBe('zl+zr')
+    expect(stepsPadChord(1)).toBe('l+r')
     expect(stepsPadChord(0)).toBeNull()
     expect(stepsPadChord(99)).toBeNull()
     expect(chordHeld({ zl: true, zr: true }, 'zr+zl')).toBe(true)
@@ -246,9 +246,9 @@ describe('the steps window', () => {
   })
 
   it('names in the hint the buttons the setting picks, or the keybind\'s when it picks none', () => {
-    expect(stepsHint({ key: 'F6', pad: 'l+r' }, 1)).toBe('LT+RT or F6')
+    expect(stepsHint({ key: 'F6', pad: 'zl+zr' }, 1)).toBe('LB+RB or F6')
     expect(stepsHint({ key: 'F6', pad: 'l+r' }, 4)).toBe('View+LT or F6')
     expect(stepsHint({ key: 'F6', pad: 'l+r' }, 0)).toBe('LB+RB or F6')
-    expect(stepsHint(null, 1)).toBe('LT+RT')
+    expect(stepsHint(null, 1)).toBe('LB+RB')
   })
 })

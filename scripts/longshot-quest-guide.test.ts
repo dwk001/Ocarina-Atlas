@@ -330,10 +330,10 @@ describe('the quest guide in the game', () => {
     const toml = readFileSync(new URL('../longshot-mod/mod.toml', import.meta.url), 'utf8')
     const block = toml.split('[[settings]]').find((b) => b.includes('id = "quest_steps_key"')) ?? ''
     expect(block).toContain('default = "F6"')
-    expect(block).toContain('pad = "zl+zr"')
+    expect(block).toContain('pad = "l+r"')
     const pad = toml.split('[[settings]]').find((b) => b.includes('id = "steps_pad"')) ?? ''
     expect(pad).toContain('type = "choice"')
-    expect(pad).toContain('options = ["Keybind only", "LT+RT", "LB+LT", "RB+RT", "View+LT", "View+RT"]')
+    expect(pad).toContain('options = ["Keybind only", "LB+RB", "LB+LT", "RB+RT", "View+LT", "View+RT"]')
     expect(pad).toContain('default = 1')
   })
 
@@ -371,10 +371,14 @@ describe('the quest guide in the game', () => {
       world.clock += 1_000
       for (const f of world.update) f({ frame: 1, dt: 1 / 60 })
     }
-    world.buttons = { zl: true }
+    // The triggers aim in play, so by default they open nothing.
+    world.buttons = { zl: true, zr: true }
     frame()
     expect(win?.open).toBe(false)
-    world.buttons = { zl: true, zr: true }
+    world.buttons = { l: true }
+    frame()
+    expect(win?.open).toBe(false)
+    world.buttons = { l: true, r: true }
     frame()
     expect(win?.open).toBe(true)
     frame() // still held: no second toggle
@@ -382,7 +386,7 @@ describe('the quest guide in the game', () => {
     world.buttons = {}
     frame()
     world.settings.steps_pad = 3 // RB+RT
-    world.buttons = { zl: true, zr: true }
+    world.buttons = { l: true, r: true }
     frame()
     expect(win?.open).toBe(true)
     world.buttons = { r: true, zr: true }

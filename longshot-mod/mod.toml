@@ -76,16 +76,16 @@ default = false
 id = "quest_steps_key"
 type = "keybind"
 label = "Quest steps window"
-help = "Opens and closes the window with the quest's Atlas steps, the done ones checked off, from any page of the pause menu or in play. Left and Right switch quests. On a controller, press both triggers (ZL+ZR, LT+RT on an Xbox pad)."
+help = "Opens and closes the window with the quest's Atlas steps, the done ones checked off, from any page of the pause menu or in play. Left and Right switch quests. On a controller, press both shoulder buttons (L+R, LB+RB on an Xbox pad)."
 default = "F6"
-pad = "zl+zr"
+pad = "l+r"
 
 [[settings]]
 id = "steps_pad"
 type = "choice"
 label = "Controller buttons for the steps window"
 help = "The controller buttons that open and close the steps window, read by the mod itself. Longshot 4.1's Keybinds page cannot take a controller's buttons yet, so pick them here. Keybind only leaves it to the Quest steps window keybind."
-options = ["Keybind only", "LT+RT", "LB+LT", "RB+RT", "View+LT", "View+RT"]
+options = ["Keybind only", "LB+RB", "LB+LT", "RB+RT", "View+LT", "View+RT"]
 default = 1
 
 [[settings]]

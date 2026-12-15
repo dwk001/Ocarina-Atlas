@@ -21,8 +21,8 @@ Since 0.2.0 it also has a **quest guide**, from the same walkthrough:
   ticks a step off (or back), and the mod keeps your ticks; Right reaches the step's **Details**: the whole step,
   where it happens, the quest's goal and what it counts, with Mark done and Back to steps. The buttons are listed at
   the foot of the tab.
-- **A steps window** with the same steps, a backup for a game build without mod tabs: F6, or ZL+ZR on a controller
-  (both triggers, LT+RT on an Xbox pad), or the **Quest steps** button on the pause menu's System page. Nothing on
+- **A steps window** with the same steps, a backup for a game build without mod tabs: F6, or L+R on a controller
+  (both shoulder buttons, LB+RB on an Xbox pad), or the **Quest steps** button on the pause menu's System page. Nothing on
   screen points to it. B closes it.
 
 It is the same route Atlas draws on its map in walkthrough mode. The mod only reads the game's state (Link's
@@ -82,13 +82,13 @@ In the mod's settings page (Mods tab):
 - **Quest tracker size** (50 to 100%) and **Show the step on the tracker** (off by default; on, it adds one short
   line with the step under the quest's name). Move the tracker on the HUD layout page; the game does not let a HUD
   element be dragged to a size.
-- **Quest steps window** (F6, or ZL+ZR on a controller) and **Check off nearest quest item** (F7) can be changed in the
+- **Quest steps window** (F6, or L+R on a controller) and **Check off nearest quest item** (F7) can be changed in the
   Mods tab. In Longshot 4.1 the Keybinds page's controller field does not take a controller's buttons (it waits for a
   keyboard key, and the value is then refused); Longshot fixed that after 4.1 (its pull request 4000). Until then,
-  **Controller buttons for the steps window** picks them: LT+RT (the default), LB+LT, RB+RT, View+LT or View+RT, read
-  by the mod itself from the pad, or Keybind only. If LB+RB still opens it, the keybind kept a chord saved
-  earlier: select its controller field and press Delete to clear it. The default is the triggers because LB and RB
-  switch pause tabs, X and A are used on Threads of Time, and LS+RS opens Progress.
+  **Controller buttons for the steps window** picks them: LB+RB (the default), LB+LT, RB+RT, View+LT or View+RT, read
+  by the mod itself from the pad, or Keybind only. The default stays off the triggers because they aim the bow and
+  most other items in play. If LT+RT still opens it, the keybind kept the old chord until the game starts again, or a
+  chord saved earlier: select its controller field and press Delete to clear it.
 
 How the pieces talk: Atlas writes `src/atlas-guide.json` here (the quests, their steps, where the walkthrough is,
 the quest items to find and the area's Atlas items), as it writes the route. The mod reads the game's own
@@ -103,7 +103,7 @@ What is approximate or not possible:
   highlighted on them, so the steps are on the mod's own Quest Guide tab, next to it: LB and RB reach it as they do
   any tab. The mod draws no hint over the game's own tabs.
 - **Whether the D-pad and A reach a mod's pause tab is not in Longshot 4.1's docs.** If Up, Down and A do nothing on
-  the Quest Guide tab, the steps window (F6 or LT+RT) has the same list and is known to take them.
+  the Quest Guide tab, the steps window (F6 or LB+RB) has the same list and is known to take them.
 - **Which actors are the quest items is a guess** until a game run confirms it (the Gorons by an actor name with
   "Goron" in it, leaving out Darunia and the shop Goron). The log names what it found on each map, on a line
   starting `Atlas Quest Guide: FireTemple:`, and the actor names like it, so a wrong guess can be fixed in

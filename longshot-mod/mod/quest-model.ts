@@ -353,11 +353,11 @@ const PAD_LABELS: Record<string, string> = { L: "LB", R: "RB", ZL: "LT", ZR: "RT
 
 /**
  * The steps key as the pause-menu hint names it: the controller chord as the pause menu's own bar labels the pad
- * ("LT+RT"), then the keyboard key ("LT+RT or F6"). `value` is the keybind setting's value, `{ key, pad }`; a chord
- * the value does not give is the mod's own default (ZL+ZR, the triggers: free on the pause menu, where LB and RB
- * switch tabs and the sticks' press opens Progress).
+ * ("LB+RB"), then the keyboard key ("LB+RB or F6"). `value` is the keybind setting's value, `{ key, pad }`; a chord
+ * the value does not give is the mod's own default (L+R, the shoulder buttons: the triggers aim the bow and most
+ * other items in play).
  */
-export function stepsKeyHint(value: unknown, defaultPad = "ZL+ZR"): string {
+export function stepsKeyHint(value: unknown, defaultPad = "L+R"): string {
   const v = (isObject(value) ? value : isString(value) ? { key: value } : {}) as { key?: unknown; pad?: unknown };
   const pad = isString(v.pad) && v.pad.trim() !== "" ? v.pad : defaultPad;
   const padText = pad
@@ -377,7 +377,7 @@ export function stepsKeyHint(value: unknown, defaultPad = "ZL+ZR"): string {
  */
 export const STEPS_PAD_CHOICES: readonly { label: string; chord: string | null }[] = [
   { label: "Keybind only", chord: null },
-  { label: "LT+RT", chord: "zl+zr" },
+  { label: "LB+RB", chord: "l+r" },
   { label: "LB+LT", chord: "l+zl" },
   { label: "RB+RT", chord: "r+zr" },
   { label: "View+LT", chord: "minus+zl" },
@@ -417,7 +417,7 @@ export function chordHeld(buttons: unknown, chord: string | null): boolean {
 }
 
 /** The keybind setting's own controller chord, `{ key, pad }`'s pad, or the default. */
-export function keybindPad(value: unknown, defaultPad = "zl+zr"): string {
+export function keybindPad(value: unknown, defaultPad = "l+r"): string {
   const v = isObject(value) ? value : {};
   return isString(v.pad) && v.pad.trim() !== "" ? v.pad : defaultPad;
 }
