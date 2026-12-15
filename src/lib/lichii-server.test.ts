@@ -37,6 +37,7 @@ import {
   KNOWN_REQUIREMENT_BOOL_HASH_MAP,
   KNOWN_SKULLTULA_HASH_MAP,
   KNOWN_THOUGHT_BOOL_HASH_MAP,
+  keepStatusThroughMiss,
   LichiiRpcClient,
   MAX_SSE_CLIENTS,
   parseGdmBoolEntryBuffer,
@@ -1668,6 +1669,79 @@ describe('Lichii environment config helpers', () => {
         client.req.emit('close')
       }
     }
+  })
+
+  it('keeps the socket through one slow reply and drops the late answer', async () => {
+    const serverSockets = new Set<net.Socket>()
+    let calls = 0
+    const server = net.createServer((sock) => {
+      serverSockets.add(sock)
+      sock.on('close', () => serverSockets.delete(sock))
+      let buf = ''
+      sock.on('data', (chunk) => {
+        buf += chunk.toString('utf8')
+        let nl = buf.indexOf('\n')
+        while (nl !== -1) {
+          const line = buf.slice(0, nl)
+          buf = buf.slice(nl + 1)
+          if (line.trim()) {
+            const parsed = JSON.parse(line) as { id: number }
+            calls += 1
+            // The first answer comes after the caller gave up on it.
+            const delay = calls === 1 ? 150 : 0
+            const reply = JSON.stringify({ id: parsed.id, result: { n: calls } }) + '\n'
+            setTimeout(() => sock.write(reply), delay)
+          }
+          nl = buf.indexOf('\n')
+        }
+      })
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
+    const addr = server.address() as net.AddressInfo
+    let disconnects = 0
+    const client = new LichiiRpcClient({ host: '127.0.0.1', port: addr.port, onDisconnect: () => (disconnects += 1) })
+    try {
+      expect(await client.call('status', {}, 50)).toBeNull()
+      expect(client.isConnected()).toBe(true)
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      // The late answer to call 1 is not taken for call 2.
+      expect(await client.call('status', {}, 500)).toEqual({ n: 2 })
+      expect(disconnects).toBe(0)
+    } finally {
+      client.close()
+      for (const s of serverSockets) s.destroy()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
+  })
+
+  it('reconnects after three timeouts in a row', async () => {
+    const serverSockets = new Set<net.Socket>()
+    const server = net.createServer((sock) => {
+      serverSockets.add(sock)
+      sock.on('close', () => serverSockets.delete(sock))
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
+    const addr = server.address() as net.AddressInfo
+    let disconnects = 0
+    const client = new LichiiRpcClient({ host: '127.0.0.1', port: addr.port, onDisconnect: () => (disconnects += 1) })
+    try {
+      for (let i = 0; i < 2; i++) expect(await client.call('status', {}, 30)).toBeNull()
+      expect(disconnects).toBe(0)
+      expect(await client.call('status', {}, 30)).toBeNull()
+      expect(disconnects).toBe(1)
+      expect(client.isConnected()).toBe(false)
+    } finally {
+      client.close()
+      for (const s of serverSockets) s.destroy()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
+  })
+
+  it('keeps the last good status through a missed answer only while the socket is up', () => {
+    expect(keepStatusThroughMiss(true, true, 500)).toBe(true)
+    expect(keepStatusThroughMiss(true, false, 500)).toBe(false)
+    expect(keepStatusThroughMiss(false, true, 500)).toBe(false)
+    expect(keepStatusThroughMiss(true, true, 5000)).toBe(false)
   })
 
   it('wires LichiiRpcClient to LICHII_HOST and LICHII_PORT when options are omitted', async () => {

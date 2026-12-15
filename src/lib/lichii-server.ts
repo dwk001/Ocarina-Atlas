@@ -202,11 +202,14 @@ export function deriveLastPickedItem(
 // ============================================================================
 
 const STATE_CACHE_TTL_MS = 80
+/** A status call that gets no answer while the socket is still up keeps the last good status this long. */
+export const STATUS_GRACE_MS = 3000
 let stickyLastCollectedId: string | null = null
 let prevMasterCollectedSet: Set<string> | null = null
 
 let cachedStatusRes: Record<string, unknown> | null = null
 let lastStatusCheckTime = 0
+let lastStatusOkTime = 0
 let cachedTelemetryState: LichiiTelemetryState | null = null
 let cachedTelemetryStateTime = 0
 let inFlightStatePromise: Promise<LichiiTelemetryState> | null = null
@@ -215,6 +218,27 @@ registerSessionCacheResetListener(() => {
   prevMasterCollectedSet = null
   stickyLastCollectedId = null
 })
+
+/**
+ * Asks the emulator for its status. One missed answer on a live socket is a stall, not a lost game: keep the last
+ * good status for a moment so Atlas doesn't clear its live caches and search memory again.
+ */
+async function refreshStatus(): Promise<void> {
+  const freshStatus = await callLichiiRpc('status', { fps_window_ms: 0 }, 700)
+  const now = Date.now()
+  lastStatusCheckTime = now
+  if (!freshStatus && keepStatusThroughMiss(cachedStatusRes !== null, lichiiRpc.isConnected(), now - lastStatusOkTime)) {
+    return
+  }
+  if (freshStatus) lastStatusOkTime = now
+  cachedStatusRes = freshStatus
+  updateMinGuestHeapPtr(freshStatus)
+}
+
+/** Whether a status call that got no answer keeps the last good status. */
+export function keepStatusThroughMiss(hadStatus: boolean, socketUp: boolean, sinceLastOkMs: number): boolean {
+  return hadStatus && socketUp && sinceLastOkMs < STATUS_GRACE_MS
+}
 
 function handleRpcDisconnect() {
   cachedStatusRes = null
@@ -275,10 +299,7 @@ async function computeLichiiTelemetryState(): Promise<LichiiTelemetryState> {
     !cachedStatusRes.powered_on ||
     now - lastStatusCheckTime > 1000
   ) {
-    const freshStatus = await callLichiiRpc('status', { fps_window_ms: 0 }, 700)
-    lastStatusCheckTime = Date.now()
-    cachedStatusRes = freshStatus
-    updateMinGuestHeapPtr(freshStatus)
+    await refreshStatus()
   }
 
   let tcpConnected = cachedStatusRes !== null && lichiiRpc.isConnected()
@@ -301,13 +322,10 @@ async function computeLichiiTelemetryState(): Promise<LichiiTelemetryState> {
       Date.now() - lastStatusCheckTime > 50)
   ) {
     const wasDisconnected = !lichiiRpc.isConnected()
-    const freshStatus = await callLichiiRpc('status', { fps_window_ms: 0 }, 700)
-    lastStatusCheckTime = Date.now()
-    cachedStatusRes = freshStatus
-    updateMinGuestHeapPtr(freshStatus)
-    tcpConnected = freshStatus !== null && lichiiRpc.isConnected()
-    emulatorRunning = tcpConnected && Boolean(freshStatus?.powered_on)
-    titleId = typeof freshStatus?.program_id === 'string' ? freshStatus.program_id : undefined
+    await refreshStatus()
+    tcpConnected = cachedStatusRes !== null && lichiiRpc.isConnected()
+    emulatorRunning = tcpConnected && Boolean(cachedStatusRes?.powered_on)
+    titleId = typeof cachedStatusRes?.program_id === 'string' ? cachedStatusRes.program_id : undefined
     if (!tcpConnected || !emulatorRunning) {
       resetLiveSessionCaches()
       liveState = emptyLiveMemoryTelemetry()

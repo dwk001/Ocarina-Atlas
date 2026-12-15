@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import type http from 'node:http'
 import os from 'node:os'
@@ -48,6 +49,10 @@ export type QuestFeedQuest = {
   done: boolean
   current: boolean
   steps: string[]
+  /** The quest's goal in a line, as Atlas's walkthrough gives it. */
+  hint: string
+  /** Where each step happens, by the name of Atlas's place, or null where the step names no place. */
+  places: (string | null)[]
 }
 
 export type QuestFeedTarget = Pick<QuestTarget, 'id' | 'label' | 'itemName' | 'scene' | 'actor' | 'exclude' | 'countFlag' | 'countKind' | 'expected' | 'step'>
@@ -68,6 +73,8 @@ export type GuideQuestFeed = {
   seq: number
   updatedAt: number
   active: boolean
+  /** Which details file goes with this feed: the mod reads `atlas-guide-details.json` again when it changes. */
+  detailsRev: string
   current: {
     objectiveId: string
     title: string
@@ -174,20 +181,48 @@ function itemsForScene(state: QuestContext): { place: Place | null; items: Quest
   return { place, items }
 }
 
+const placeNameBySlug = new Map(dataset.places.map((place) => [place.slug, place.name]))
+
+/**
+ * Each step's full directions, by quest id and then by step (an empty list for a step with none). They are long and
+ * never change while Atlas runs, so they go in a file of their own, written once, and the feed the mod reads every
+ * half second only names which one it is (`detailsRev`).
+ */
+export type GuideQuestDetails = { version: 1; rev: string; quests: Record<string, string[][]> }
+
+function buildQuestDetails(): GuideQuestDetails {
+  const quests: Record<string, string[][]> = {}
+  for (const chapter of chapters) {
+    for (const objective of chapter.objectives) {
+      const steps = detailedSteps[objective.id] ?? []
+      if (steps.some((step) => step.details?.length)) quests[objective.id] = steps.map((step) => [...(step.details ?? [])])
+    }
+  }
+  const rev = createHash('sha1').update(JSON.stringify(quests)).digest('hex').slice(0, 12)
+  return { version: 1, rev, quests }
+}
+
+export const questDetails: GuideQuestDetails = buildQuestDetails()
+
 /** Builds the whole feed from where the guide is and the live telemetry. */
 export function buildQuestFeed(post: QuestPost, state: QuestContext): Omit<GuideQuestFeed, 'seq' | 'updatedAt'> {
   const all = chapters.flatMap((chapter) => chapter.objectives.map((objective) => ({ chapter: chapter.title, objective })))
   const currentIndex = post.objectiveId ? all.findIndex((entry) => entry.objective.id === post.objectiveId) : all.length
-  const quests: QuestFeedQuest[] = all.map(({ chapter, objective }, index) => ({
-    id: objective.id,
-    title: objective.title,
-    chapter,
-    done: index < currentIndex,
-    current: index === currentIndex,
-    steps: (detailedSteps[objective.id] ?? []).map((step) => step.text).concat(
-      detailedSteps[objective.id]?.length ? [] : objective.steps,
-    ),
-  }))
+  const quests: QuestFeedQuest[] = all.map(({ chapter, objective }, index) => {
+    const detailed = detailedSteps[objective.id] ?? []
+    return {
+      id: objective.id,
+      title: objective.title,
+      chapter,
+      done: index < currentIndex,
+      current: index === currentIndex,
+      steps: detailed.length ? detailed.map((step) => step.text) : [...objective.steps],
+      hint: objective.hint,
+      places: detailed.length
+        ? detailed.map((step) => (step.at ? placeNameBySlug.get(step.at.zone) ?? null : null))
+        : objective.steps.map(() => null),
+    }
+  })
   const entry = currentIndex < all.length ? all[currentIndex] : undefined
   const steps = entry ? quests[currentIndex]!.steps : []
   const stepIndex = Math.min(post.stepIndex, Math.max(0, steps.length - 1))
@@ -198,6 +233,7 @@ export function buildQuestFeed(post: QuestPost, state: QuestContext): Omit<Guide
   return {
     version: 1,
     active: true,
+    detailsRev: questDetails.rev,
     current: entry
       ? {
           objectiveId: entry.objective.id,
@@ -219,16 +255,32 @@ export function buildQuestFeed(post: QuestPost, state: QuestContext): Omit<Guide
 }
 
 function inactiveFeed(): Omit<GuideQuestFeed, 'seq' | 'updatedAt'> {
-  return { version: 1, active: false, current: null, quests: [], targets: [], ticks: [], scene: null, zone: null, items: [] }
+  return { version: 1, active: false, detailsRev: questDetails.rev, current: null, quests: [], targets: [], ticks: [], scene: null, zone: null, items: [] }
+}
+
+/**
+ * The mod's folder in Longshot's default profile on Windows (`%LOCALAPPDATA%\Longshot\data\profiles\default\mods\
+ * local~atlas-route-guide`), for when `OCARINA_ATLAS_ROUTE_MOD_DIR` is not set: Atlas started some other way than the
+ * one that set it (a shortcut made before it, or another program) would otherwise feed the mod nothing.
+ */
+export function defaultModDir(env: NodeJS.ProcessEnv = process.env, platform = process.platform): string | null {
+  if (platform !== 'win32') return null
+  const local = env.LOCALAPPDATA?.trim()
+  return local ? path.join(local, 'Longshot', 'data', 'profiles', 'default', 'mods', MOD_ID.replace('/', '~')) : null
 }
 
 /** Where the mod reads the feed: `<mod folder>/src/atlas-guide.json`, beside the route file. */
-export function resolveQuestFilePath(env: NodeJS.ProcessEnv = process.env): string | null {
-  const dir = env.OCARINA_ATLAS_ROUTE_MOD_DIR?.trim()
+export function resolveQuestFilePath(env: NodeJS.ProcessEnv = process.env, platform = process.platform): string | null {
+  const dir = env.OCARINA_ATLAS_ROUTE_MOD_DIR?.trim() || defaultModDir(env, platform)
   if (!dir) return null
   const modDir = path.resolve(dir)
   if (!fs.existsSync(path.join(modDir, 'mod.toml'))) return null
   return path.join(modDir, 'src', 'atlas-guide.json')
+}
+
+/** The details file sits beside the feed. */
+export function detailsFilePath(questFile: string): string {
+  return path.join(path.dirname(questFile), 'atlas-guide-details.json')
 }
 
 let current: GuideQuestFeed = { ...inactiveFeed(), seq: 0, updatedAt: 0 }
@@ -237,6 +289,7 @@ let staleTimer: ReturnType<typeof setTimeout> | null = null
 let writeQueue: Promise<void> = Promise.resolve()
 let lastWrittenAt = 0
 let lastQueuedAt = 0
+let detailsWrittenTo = ''
 
 export function getGuideQuestFeed(): GuideQuestFeed {
   return current
@@ -272,6 +325,12 @@ function persist(feed: GuideQuestFeed): void {
     .then(async () => {
       if (feed.updatedAt < lastWrittenAt) return
       await fs.promises.mkdir(path.dirname(filePath), { recursive: true })
+      // The details first, so a feed naming them never reaches the mod before they do.
+      const detailsKey = `${filePath}#${questDetails.rev}`
+      if (detailsWrittenTo !== detailsKey) {
+        await swapIn(detailsFilePath(filePath), `${JSON.stringify(questDetails)}\n`)
+        detailsWrittenTo = detailsKey
+      }
       const tmp = path.join(path.dirname(filePath), '.atlas-guide.json.tmp')
       await fs.promises.writeFile(tmp, json, 'utf8')
       try {
@@ -286,6 +345,17 @@ function persist(feed: GuideQuestFeed): void {
     .catch((err) => {
       console.warn('[guide-quest] Could not write the quest file:', err instanceof Error ? err.message : err)
     })
+}
+
+async function swapIn(filePath: string, json: string): Promise<void> {
+  const tmp = `${filePath}.tmp`
+  await fs.promises.writeFile(tmp, json, 'utf8')
+  try {
+    await fs.promises.rename(tmp, filePath)
+  } catch {
+    await fs.promises.writeFile(filePath, json, 'utf8')
+    await fs.promises.rm(tmp, { force: true })
+  }
 }
 
 export function flushGuideQuestPersistence(): Promise<void> {
@@ -307,6 +377,7 @@ export function resetGuideQuestForTests(): void {
   comparable = ''
   lastWrittenAt = 0
   lastQueuedAt = 0
+  detailsWrittenTo = ''
   writeQueue = Promise.resolve()
   modstoreCache = null
 }
@@ -415,7 +486,8 @@ export function parseModstoreCounts(raw: unknown): Record<string, number> {
   const out: Record<string, number> = {}
   if (!isPlainObject(raw) || !isPlainObject(raw.data) || !isPlainObject(raw.data.counts)) return out
   for (const [targetId, value] of Object.entries(raw.data.counts)) {
-    if (targetIds.has(targetId) && Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 64) {
+    // `<id>#peak` is the highest a counter was seen at, which tells a count-down at 0 that is done from one not started.
+    if (targetIds.has(targetId.replace(/#peak$/, '')) && Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 64) {
       out[targetId] = value as number
     }
   }

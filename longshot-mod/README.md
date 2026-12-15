@@ -15,7 +15,15 @@ Since 0.2.0 it also has a **quest guide**, from the same walkthrough:
 - **Atlas items on the map**: Atlas's Gold Skulltulas, Pieces of Heart, Heart Containers, beans, fairies and
   bottles for the area Link is in, on the pause map and the minimap, checked off once Atlas has them as collected.
 - **A quest tracker** in a small box at the side of the screen: the quest's name and one line an objective with
-  its count, like "Free the carpenters 3/4" or "Free the Gorons 5 left". The step's full text is in the steps window, not the tracker.
+  its count, like "Free the carpenters 3/4" or "Free the Gorons 5 left". The step's full text is on the Quest Guide tab, not the tracker.
+- **A Quest Guide tab** in the pause menu (after Collection), the home for the steps. It opens on the quest Atlas is
+  on with the done steps checked off. Left and Right on the quest switch quests; Up and Down go through the steps; A
+  ticks a step off (or back), and the mod keeps your ticks; Right reaches the step's **Details**: the whole step,
+  where it happens, the quest's goal and what it counts, with Mark done and Back to steps. The buttons are listed at
+  the foot of the tab.
+- **A steps window** with the same steps, a backup for a game build without mod tabs: F6, or L+R on a controller
+  (both shoulder buttons, LB+RB on an Xbox pad), or the **Quest steps** button on the pause menu's System page. Nothing on
+  screen points to it. B closes it.
 
 It is the same route Atlas draws on its map in walkthrough mode. The mod only reads the game's state (Link's
 position, the ground's height) and draws its own shapes. It writes nothing to the game, its memory or its saves.
@@ -58,7 +66,8 @@ Link is more than 25 m from the route, and for a moment after each map load.
    ```
 
    Longshot asks once for the mod's permissions: reading the game's state, drawing in the world, and, for the quest
-   guide, drawing on the map, reading the game's placements, keeping its own data, the HUD and a key. If the map markers do not show the first time, restart the game once: the map makes room for a mod's
+   guide, drawing on the map, reading the game's placements, keeping its own data, the HUD, the pause menu, a window
+   and a key. If the map markers do not show the first time, restart the game once: the map makes room for a mod's
    markers only when a mod that draws on it is running as the game starts.
 
 3. In Atlas, turn on walkthrough mode for your save and open the map of the place you are in. When Atlas draws its
@@ -71,11 +80,19 @@ In the mod's settings page (Mods tab):
 - **Quest item markers**, **Atlas items on the map**, **Hide collected items** and **Quest tracker** switch each
   part on or off.
 - **Quest tracker size** (50 to 100%) and **Show the step on the tracker** (off by default; on, it adds one short
-  line with the step under the quest's name). Move the tracker on the HUD layout page; the game does not let a HUD element be dragged to a size.
-- **Check off nearest quest item** (F7) is a key you can bind, a controller button too.
+  line with the step under the quest's name). Move the tracker on the HUD layout page; the game does not let a HUD
+  element be dragged to a size.
+- **Quest steps window** (F6, or L+R on a controller) and **Check off nearest quest item** (F7) can be changed in the
+  Mods tab. In Longshot 4.1 the Keybinds page's controller field does not take a controller's buttons (it waits for a
+  keyboard key, and the value is then refused); Longshot fixed that after 4.1 (its pull request 4000). Until then,
+  **Controller buttons for the steps window** picks them: LB+RB (the default), LB+LT, RB+RT, View+LT or View+RT, read
+  by the mod itself from the pad, or Keybind only. The default stays off the triggers because they aim the bow and
+  most other items in play. If LT+RT still opens it, the keybind kept the old chord until the game starts again, or a
+  chord saved earlier: select its controller field and press Delete to clear it.
 
 How the pieces talk: Atlas writes `src/atlas-guide.json` here (the quests, their steps, where the walkthrough is,
-the quest items to find and the area's Atlas items), as it writes the route. The mod reads the game's own
+the quest items to find and the area's Atlas items), as it writes the route, and `src/atlas-guide-details.json` once
+(each step's full directions, for the step's Details screen). The mod reads the game's own
 placements to find the quest items, and keeps what it found in its Longshot storage
 (`%APPDATA%\Longshot\modstore\global\local~atlas-route-guide.json` with the launcher on Windows). Atlas reads that
 file back to put the same items on its map; set `OCARINA_ATLAS_MODSTORE_DIR` to the `modstore` folder if yours is
@@ -83,6 +100,11 @@ elsewhere.
 
 What is approximate or not possible:
 
+- **Threads of Time itself can't be changed.** A mod cannot change the game's own pause pages or tell which row is
+  highlighted on them, so the steps are on the mod's own Quest Guide tab, next to it: LB and RB reach it as they do
+  any tab. The mod draws no hint over the game's own tabs.
+- **Whether the D-pad and A reach a mod's pause tab is not in Longshot 4.1's docs.** If Up, Down and A do nothing on
+  the Quest Guide tab, the steps window (F6 or LB+RB) has the same list and is known to take them.
 - **Which actors are the quest items is a guess** until a game run confirms it (the Gorons by an actor name with
   "Goron" in it, leaving out Darunia and the shop Goron). The log names what it found on each map, on a line
   starting `Atlas Quest Guide: FireTemple:`, and the actor names like it, so a wrong guess can be fixed in
@@ -94,6 +116,8 @@ What is approximate or not possible:
   standing by it and pressing F7.
 - **Atlas items' places** are Atlas's map pins turned into the game's metres, so they can be a little off the
   game's own spot; in a dungeon they are put on the floor Atlas has them on.
+- **Done steps are checked off** with a tick and greyed out, not struck through: the game's text has no
+  strike-through.
 
 ## Checking it on the first run
 
@@ -134,8 +158,10 @@ in the first run. Atlas on, walkthrough mode on, the map open on the place you a
    (`Atlas Quest Guide: FireTemple: N Goron found`). Open the map: an orange marker for each, and Atlas's map shows
    the same numbered dots. Free one, press F7 beside it: its marker should turn to the done look, and Atlas's
    checklist tick it within a few seconds.
-7. **Tracker.** The tracker should be a small box: the quest's name and "Free the Gorons N left", N the same as
-   the game's "Gorons held captive" on Threads of Time, going down as you free them.
+7. **Tracker and steps.** The tracker should be a small box: the quest's name and "Free the Gorons N left", N the
+   same as the game's "Gorons held captive" on Threads of Time, going down as you free them. Pause and go to the
+   Quest Guide tab: it opens on the current quest, done steps ticked; Left and Right switch quests, Up and Down go
+   through the steps, A ticks one, Right then A opens its Details. No "Quest steps" hint shows on the other tabs.
 8. **Is the loading hang the mod's?** If a load hangs, note where, then try the same load once with the mod off
    (start Longshot normally instead of `mod run`). A hang without the mod is Longshot's.
 
@@ -143,11 +169,11 @@ in the first run. Atlas on, walkthrough mode on, the map open on the place you a
 
 - `mod.toml`: the manifest.
 - `mod/main.ts`: reads the route and draws it, and starts the quest guide.
-- `mod/quest-guide.tsx`: the quest guide (map markers, tracker); `mod/quest-model.ts`
+- `mod/quest-guide.tsx`: the quest guide (map markers, tracker, Quest Guide tab, steps window); `mod/quest-model.ts`
   its logic with no game calls. Their tests are `scripts/longshot-quest-model.test.ts` and
   `scripts/longshot-quest-guide.test.ts`.
 - `mod/route-geometry.ts`: the geometry (nearest point, lane tiles, turns), with no game calls; its tests are
   `scripts/longshot-route-geometry.test.ts` in Atlas, and `scripts/longshot-route-guide-main.test.ts` runs
   `main.ts` against a stand-in for the game.
 - `models/lane.glb`, `images/*.png`: the lane tile and the pictures, made by `node tools/build-assets.mjs`.
-- `src/atlas-route.json`, `src/atlas-guide.json`: written by Atlas while it runs; not committed.
+- `src/atlas-route.json`, `src/atlas-guide.json`, `src/atlas-guide-details.json`: written by Atlas while it runs; not committed.

@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight, Compass, ListOrdered } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { findPlace } from '../lib/data'
 import { useI18n } from '../lib/i18n'
 import type { LichiiTelemetryState } from '../lib/lichii-types'
@@ -183,6 +184,14 @@ function Guide({ state, viewedZone, entryId }: { state: LichiiTelemetryState; vi
 function DetailedSteps({ guide }: { guide: GuideState }) {
   const { t, tWalkthrough } = useI18n()
   const { next, steps, stepIndex, stepSlot } = guide
+  const list = useRef<HTMLOListElement>(null)
+  // The list scrolls on its own and opens on the step you are on, not on step 1; the panel around it stays put.
+  useEffect(() => {
+    const ol = list.current
+    const current = ol?.querySelector<HTMLElement>('[aria-current="step"]')
+    if (!ol || !current) return
+    ol.scrollTop = Math.max(0, current.offsetTop - 4)
+  }, [stepIndex, next?.id])
   if (!next) return null
   const go = (index: number) => write(stepSlot, { id: next.id, index })
   return (
@@ -200,7 +209,7 @@ function DetailedSteps({ guide }: { guide: GuideState }) {
           </button>
         </div>
       </div>
-      <ol className="mt-2 space-y-1.5 leading-relaxed">
+      <ol ref={list} className="relative mt-2 max-h-48 space-y-1.5 overflow-y-auto leading-relaxed">
         {steps.map((step, index) => (
           <li key={step.text}>
             <button
@@ -219,6 +228,14 @@ function DetailedSteps({ guide }: { guide: GuideState }) {
           </li>
         ))}
       </ol>
+      {steps[stepIndex]?.details?.length ? (
+        // The step you are on, whole: the same directions the in-game Details screen shows.
+        <ol className="mt-2 max-h-64 list-decimal space-y-1.5 overflow-y-auto border-t border-ink-700 pt-2 pl-5 leading-relaxed text-parchment-100">
+          {steps[stepIndex]!.details!.map((paragraph) => (
+            <li key={paragraph}>{tWalkthrough(paragraph)}</li>
+          ))}
+        </ol>
+      ) : null}
     </div>
   )
 }

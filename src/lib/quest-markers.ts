@@ -66,6 +66,19 @@ export function parseFoundResponse(raw: unknown): FoundResponse {
 }
 
 /**
+ * How many the game's own counter says are done. A counter of how many are left (the Gorons still held captive) reads
+ * as the total less that, and at 0 only once it was seen above 0 (`<id>#peak`), so a counter that has not started yet
+ * never reads as all done.
+ */
+function countedDone(target: QuestTarget, total: number, countFlags: Readonly<Record<string, number>>): number {
+  const counted = countFlags[target.id]
+  if (counted === undefined) return 0
+  if (target.countKind !== 'left') return counted
+  if (counted === 0 && (countFlags[`${target.id}#peak`] ?? 0) === 0) return 0
+  return Math.max(0, total - counted)
+}
+
+/**
  * The checklist for an objective: each target the objective asks for, with what the mod found of it, numbered in a
  * steady order (by floor, then top to bottom, then left to right), and how many are done.
  */
@@ -85,9 +98,8 @@ export function buildChecklists(
       const isTicked = ticked.has(tickKey(target.id, entry.key))
       return { ...entry, name: `${target.itemName} ${index + 1}`, ticked: isTicked, checked: entry.done || isTicked }
     })
-    const counted = countFlags[target.id]
-    const done = Math.max(entries.filter((entry) => entry.checked).length, counted ?? 0)
     const total = target.expected ?? entries.length
+    const done = Math.max(entries.filter((entry) => entry.checked).length, countedDone(target, total, countFlags))
     return { target, entries, done: Math.min(done, Math.max(total, done)), total }
   })
 }

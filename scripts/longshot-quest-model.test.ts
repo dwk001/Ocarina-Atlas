@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import {
   actorSummary,
+  chordHeld,
   formatCount,
   isChecked,
   itemMarkers,
+  markStep,
   markerId,
   matchTargets,
+  parseGuideDetails,
   parseGuideFile,
+  parseStepMarks,
   sceneOf,
+  startQuestIndex,
+  stepQuest,
+  stepsHint,
+  stepsPadChord,
+  stepsView,
   trackerLine,
+  type GuideQuest,
+  stepsKeyHint,
   wrapText,
   type GuideTarget,
 } from '../longshot-mod/mod/quest-model.ts'
@@ -126,6 +137,25 @@ describe('trackerLine', () => {
   })
 })
 
+describe('stepsView', () => {
+  const g = parseGuideFile(guide)!
+  const [forest, fire, water] = g.quests as [GuideQuest, GuideQuest, GuideQuest]
+  it('crosses off the steps before the current one', () => {
+    expect(stepsView(fire, g.current).map((s) => s.state)).toEqual(['done', 'done', 'done', 'current', 'todo'])
+  })
+  it('crosses off every step of a finished quest and none of a later one', () => {
+    expect(stepsView(forest, g.current).every((s) => s.state === 'done')).toBe(true)
+    expect(stepsView(water, g.current).every((s) => s.state === 'todo')).toBe(true)
+  })
+  it('opens on the current quest and wraps when switching', () => {
+    expect(startQuestIndex(g.quests)).toBe(1)
+    expect(startQuestIndex([forest, water])).toBe(1)
+    expect(stepQuest(0, -1, 3)).toBe(2)
+    expect(stepQuest(2, 1, 3)).toBe(0)
+    expect(stepQuest(0, 1, 0)).toBe(0)
+  })
+})
+
 describe('itemMarkers', () => {
   const g = parseGuideFile(guide)!
   it('draws the kinds with an icon and can hide collected ones', () => {
@@ -152,5 +182,93 @@ describe('wrapText', () => {
   })
   it('splits a word longer than a line', () => {
     expect(wrapText('abcdefghijkl', 5)).toEqual(['abcde', 'fghij', 'kl'])
+  })
+})
+
+describe('stepsKeyHint', () => {
+  it('names the chord as the pause bar labels the pad, then the key', () => {
+    expect(stepsKeyHint({ key: 'F6', pad: 'L+R' })).toBe('LB+RB or F6')
+    expect(stepsKeyHint({ key: 'F6', pad: 'zl+zr' })).toBe('LT+RT or F6')
+  })
+
+  it("falls back to the mod's own chord, and leaves out a key the player cleared", () => {
+    expect(stepsKeyHint({ key: 'F6', pad: null })).toBe('LB+RB or F6')
+    expect(stepsKeyHint({ key: '', pad: 'Minus' })).toBe('View')
+    expect(stepsKeyHint(null)).toBe('LB+RB')
+    expect(stepsKeyHint('F6')).toBe('LB+RB or F6')
+  })
+})
+
+describe('the steps window', () => {
+  const quest: GuideQuest = {
+    id: 'fire',
+    title: 'Clear the Fire Temple',
+    chapter: 'Adult',
+    done: false,
+    current: true,
+    steps: ['Enter', 'Climb', 'Free each Goron'],
+    hint: 'Free the Gorons.',
+    places: ['Death Mountain Crater'],
+  }
+  const current = { objectiveId: 'fire', title: 'Clear the Fire Temple', chapter: 'Adult', hint: '', stepIndex: 1, stepCount: 3, step: 'Climb' }
+
+  it("lets the player's ticks win over where Atlas is, and drops a tick that says what Atlas already does", () => {
+    expect(stepsView(quest, current).map((s) => s.state)).toEqual(['done', 'current', 'todo'])
+    let marks = markStep({}, 'fire', 2, true, false)
+    marks = markStep(marks, 'fire', 0, false, true)
+    expect(marks).toEqual({ fire: { '0': false, '2': true } })
+    const view = stepsView(quest, current, marks)
+    expect(view.map((s) => [s.state, s.marked])).toEqual([['todo', true], ['current', false], ['done', true]])
+    expect(view.map((s) => s.place)).toEqual(['Death Mountain Crater', null, null])
+    expect(markStep(markStep(marks, 'fire', 0, true, true), 'fire', 2, false, false)).toEqual({})
+  })
+
+  it('reads stored ticks back, and nothing else', () => {
+    expect(parseStepMarks({ fire: { '1': true, x: true, '2': 'yes' }, bad: 3 })).toEqual({ fire: { '1': true } })
+    expect(parseStepMarks(null)).toEqual({})
+  })
+
+  it('reads the parsed quest goal and places from the guide file', () => {
+    const file = parseGuideFile({
+      version: 1, seq: 1, updatedAt: 1, active: true,
+      quests: [{ id: 'q', title: 'Q', chapter: 'C', steps: ['a', 'b'], hint: 'Go', places: ['Kokiri Forest', 4] }],
+    })
+    expect(file?.quests[0]).toMatchObject({ hint: 'Go', places: ['Kokiri Forest', null] })
+  })
+
+  it("matches the setting's controller buttons against the pad, whatever the order or the stick names", () => {
+    expect(stepsPadChord(1)).toBe('l+r')
+    expect(stepsPadChord(0)).toBeNull()
+    expect(stepsPadChord(99)).toBeNull()
+    expect(chordHeld({ zl: true, zr: true }, 'zr+zl')).toBe(true)
+    expect(chordHeld({ zl: true }, 'zl+zr')).toBe(false)
+    expect(chordHeld({ lstick: true, rs: true }, 'ls+rs')).toBe(true)
+    expect(chordHeld(null, 'zl+zr')).toBe(false)
+  })
+
+  it('names in the hint the buttons the setting picks, or the keybind\'s when it picks none', () => {
+    expect(stepsHint({ key: 'F6', pad: 'zl+zr' }, 1)).toBe('LB+RB or F6')
+    expect(stepsHint({ key: 'F6', pad: 'l+r' }, 4)).toBe('View+LT or F6')
+    expect(stepsHint({ key: 'F6', pad: 'l+r' }, 0)).toBe('LB+RB or F6')
+    expect(stepsHint(null, 1)).toBe('LB+RB')
+  })
+})
+
+describe('parseGuideDetails', () => {
+  it('reads the directions by quest and step', () => {
+    expect(parseGuideDetails({ version: 1, rev: 'abc', quests: { fire: [['One.', 'Two.'], []] } })).toEqual({
+      rev: 'abc',
+      quests: { fire: [['One.', 'Two.'], []] },
+    })
+  })
+
+  it('drops what is not text and refuses a file that is not right', () => {
+    expect(parseGuideDetails({ version: 1, rev: 'a', quests: { fire: [['One.', 2, null], 'x'], water: 'no' } })).toEqual({
+      rev: 'a',
+      quests: { fire: [['One.'], []] },
+    })
+    expect(parseGuideDetails({ version: 2, rev: 'a', quests: {} })).toBeNull()
+    expect(parseGuideDetails({ version: 1, quests: {} })).toBeNull()
+    expect(parseGuideDetails(null)).toBeNull()
   })
 })

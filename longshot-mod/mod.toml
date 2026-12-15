@@ -8,7 +8,9 @@ runtime = "js"
 # The entry is outside src/, so Ocarina Atlas's writes to src/atlas-route.json do not reload the mod.
 entry = "mod/main.ts"
 # state.read and gfx.world draw the route. The rest are the quest guide's: map markers (map.draw), the game's own
-# placements of the quest items (content.read), the found quest items kept for Atlas to read back (storage), the tracker (ui.hud) and the check-off key (input.read).
+# placements of the quest items (content.read), the found quest items kept for Atlas to read back (storage), the
+# tracker (ui.hud), the Quest Guide tab and the System button (ui.pausemenu), the steps window (ui.window) and its key
+# (input.read).
 permissions = [
   "state.read",
   "gfx.world",
@@ -16,6 +18,8 @@ permissions = [
   "content.read",
   "storage",
   "ui.hud",
+  "ui.pausemenu",
+  "ui.window",
   "input.read",
 ]
 
@@ -67,6 +71,22 @@ type = "toggle"
 label = "Show the step on the tracker"
 help = "Adds one short line with the step under the quest's name. Off, the tracker shows the quest and what is left to do, and the step's full text is in the steps window."
 default = false
+
+[[settings]]
+id = "quest_steps_key"
+type = "keybind"
+label = "Quest steps window"
+help = "Opens and closes the window with the quest's Atlas steps, the done ones checked off, from any page of the pause menu or in play. Left and Right switch quests. On a controller, press both shoulder buttons (L+R, LB+RB on an Xbox pad)."
+default = "F6"
+pad = "l+r"
+
+[[settings]]
+id = "steps_pad"
+type = "choice"
+label = "Controller buttons for the steps window"
+help = "The controller buttons that open and close the steps window, read by the mod itself. Longshot 4.1's Keybinds page cannot take a controller's buttons yet, so pick them here. Keybind only leaves it to the Quest steps window keybind."
+options = ["Keybind only", "LB+RB", "LB+LT", "RB+RT", "View+LT", "View+RT"]
+default = 1
 
 [[settings]]
 id = "quest_check_key"

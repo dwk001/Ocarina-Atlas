@@ -2,7 +2,18 @@
 // placements, and working out what the tracker, the markers and the steps window show. No game calls here, so the
 // tests can run all of it without Longshot.
 
-export type GuideQuest = { id: string; title: string; chapter: string; done: boolean; current: boolean; steps: string[] };
+export type GuideQuest = {
+  id: string;
+  title: string;
+  chapter: string;
+  done: boolean;
+  current: boolean;
+  steps: string[];
+  /** The quest's goal in a line ("" when Atlas gives none). */
+  hint: string;
+  /** Where each step happens, by Atlas's place name, or null; may be shorter than `steps`. */
+  places: (string | null)[];
+};
 
 export type GuideTarget = {
   id: string;
@@ -35,6 +46,8 @@ export type GuideFile = {
   seq: number;
   updatedAt: number;
   active: boolean;
+  /** Which details file goes with this feed ("" when Atlas names none). */
+  detailsRev: string;
   current: GuideCurrent | null;
   quests: GuideQuest[];
   targets: GuideTarget[];
@@ -43,6 +56,25 @@ export type GuideFile = {
   zone: string | null;
   items: GuideItem[];
 };
+
+/** Each step's full directions, by quest id and then by step: one paragraph an entry. */
+export type GuideDetails = { rev: string; quests: Record<string, string[][]> };
+
+/**
+ * Reads Atlas's details file. Anything that does not look right gives null. Quests, steps and paragraphs are capped,
+ * so a broken file cannot fill the mod's memory.
+ */
+export function parseGuideDetails(raw: unknown): GuideDetails | null {
+  if (!isObject(raw) || raw.version !== 1 || !isString(raw.rev) || !isObject(raw.quests)) return null;
+  const quests: Record<string, string[][]> = {};
+  for (const [id, steps] of Object.entries(raw.quests).slice(0, 400)) {
+    if (!Array.isArray(steps)) continue;
+    quests[id] = steps
+      .slice(0, 60)
+      .map((step) => (Array.isArray(step) ? step.filter(isString).slice(0, 40).map((text) => text.slice(0, 2000)) : []));
+  }
+  return { rev: raw.rev.slice(0, 64), quests };
+}
 
 /** One target the mod found in the game's files: its placement id, where it stands, and whether it is done. */
 export type FoundTarget = { key: string; x: number; y: number; z: number; done: boolean };
@@ -64,7 +96,9 @@ export function parseGuideFile(raw: unknown): GuideFile | null {
   for (const q of Array.isArray(raw.quests) ? raw.quests.slice(0, 400) : []) {
     if (!isObject(q) || !isString(q.id) || !isString(q.title) || !isString(q.chapter)) continue;
     const steps = Array.isArray(q.steps) ? q.steps.filter(isString).slice(0, 60) : [];
-    quests.push({ id: q.id, title: q.title, chapter: q.chapter, done: q.done === true, current: q.current === true, steps });
+    const places = Array.isArray(q.places) ? q.places.slice(0, 60).map((p) => (isString(p) ? p : null)) : [];
+    const hint = isString(q.hint) ? q.hint : "";
+    quests.push({ id: q.id, title: q.title, chapter: q.chapter, done: q.done === true, current: q.current === true, steps, hint, places });
   }
   const targets: GuideTarget[] = [];
   for (const t of Array.isArray(raw.targets) ? raw.targets.slice(0, 16) : []) {
@@ -106,6 +140,7 @@ export function parseGuideFile(raw: unknown): GuideFile | null {
     seq: raw.seq,
     updatedAt: raw.updatedAt,
     active: raw.active,
+    detailsRev: isString(raw.detailsRev) ? raw.detailsRev.slice(0, 64) : "",
     current,
     quests,
     targets,
@@ -237,6 +272,71 @@ export function wrapText(text: string, width: number, maxLines = Number.POSITIVE
   return kept;
 }
 
+export type StepView = { index: number; text: string; state: "done" | "current" | "todo"; place: string | null; marked: boolean };
+
+/**
+ * The player's own ticks in the steps window: quest id, then step index, then done or not. A mark wins over where
+ * Atlas has the guide; a step marked the way Atlas already has it is no mark at all, so Atlas's progress shows again.
+ */
+export type StepMarks = Record<string, Record<string, boolean>>;
+
+/**
+ * A quest's steps with each one's state: Atlas's (done before the step it is on, the step it is on, the rest to do)
+ * unless the player ticked or unticked it in the steps window.
+ */
+export function stepsView(quest: GuideQuest, current: GuideCurrent | null, marks: StepMarks = {}): StepView[] {
+  const own = marks[quest.id] ?? {};
+  return quest.steps.map((text, index) => {
+    let state: StepView["state"] = "todo";
+    if (quest.done) state = "done";
+    else if (quest.current && current && current.objectiveId === quest.id) {
+      state = index < current.stepIndex ? "done" : index === current.stepIndex ? "current" : "todo";
+    }
+    const mark = own[String(index)];
+    const place = quest.places[index] ?? null;
+    if (mark === true) return { index, text, state: "done", place, marked: true };
+    if (mark === false && state === "done") return { index, text, state: "todo", place, marked: true };
+    return { index, text, state, place, marked: false };
+  });
+}
+
+/** The marks after the player ticks (`done` true) or unticks a step; Atlas's own state for it is `atlasDone`. */
+export function markStep(marks: StepMarks, questId: string, index: number, done: boolean, atlasDone: boolean): StepMarks {
+  const own = { ...(marks[questId] ?? {}) };
+  if (done === atlasDone) delete own[String(index)];
+  else own[String(index)] = done;
+  const next = { ...marks };
+  if (Object.keys(own).length === 0) delete next[questId];
+  else next[questId] = own;
+  return next;
+}
+
+/** Stored marks as read back from the mod's storage; anything else is no marks. */
+export function parseStepMarks(raw: unknown): StepMarks {
+  const out: StepMarks = {};
+  if (!isObject(raw)) return out;
+  for (const [quest, steps] of Object.entries(raw)) {
+    if (!isObject(steps)) continue;
+    const own: Record<string, boolean> = {};
+    for (const [i, v] of Object.entries(steps)) if (/^\d+$/.test(i) && typeof v === "boolean") own[i] = v;
+    if (Object.keys(own).length > 0) out[quest] = own;
+  }
+  return out;
+}
+
+export function startQuestIndex(quests: readonly GuideQuest[]): number {
+  const current = quests.findIndex((q) => q.current);
+  if (current >= 0) return current;
+  const open = quests.findIndex((q) => !q.done);
+  return open >= 0 ? open : 0;
+}
+
+/** Steps through the quests, wrapping at either end. */
+export function stepQuest(index: number, by: number, count: number): number {
+  if (count <= 0) return 0;
+  return (((index + by) % count) + count) % count;
+}
+
 /** The game map icon each kind of Atlas item is drawn with, when its own PNG cannot be used. */
 export const ITEM_GAME_ICON = "MapIconTreasure_00";
 
@@ -268,4 +368,86 @@ export function itemMarkers(items: readonly GuideItem[], filter: ItemFilter): It
 /** A marker id has to be 1 to 64 bytes, unique in its layer. */
 export function markerId(prefix: string, id: string): string {
   return `${prefix}:${id}`.slice(0, 64);
+}
+
+/** The game's button names (the Switch's) as an Xbox pad labels them, for the shoulders and the two small buttons. */
+const PAD_LABELS: Record<string, string> = { L: "LB", R: "RB", ZL: "LT", ZR: "RT", PLUS: "Menu", MINUS: "View" };
+
+/**
+ * The steps key as the pause-menu hint names it: the controller chord as the pause menu's own bar labels the pad
+ * ("LB+RB"), then the keyboard key ("LB+RB or F6"). `value` is the keybind setting's value, `{ key, pad }`; a chord
+ * the value does not give is the mod's own default (L+R, the shoulder buttons: the triggers aim the bow and most
+ * other items in play).
+ */
+export function stepsKeyHint(value: unknown, defaultPad = "L+R"): string {
+  const v = (isObject(value) ? value : isString(value) ? { key: value } : {}) as { key?: unknown; pad?: unknown };
+  const pad = isString(v.pad) && v.pad.trim() !== "" ? v.pad : defaultPad;
+  const padText = pad
+    .split("+")
+    .map((b) => b.trim())
+    .filter((b) => b !== "")
+    .map((b) => PAD_LABELS[b.toUpperCase()] ?? (b.length <= 2 ? b.toUpperCase() : b[0]!.toUpperCase() + b.slice(1)))
+    .join("+");
+  const key = isString(v.key) && v.key.trim() !== "" ? v.key : null;
+  return key ? `${padText} or ${key}` : padText;
+}
+
+/**
+ * The controller buttons the steps window opens with, read by the mod itself from the pad. Longshot 4.1's Keybinds
+ * page cannot take a controller's buttons (fixed in Longshot after 4.1), so this setting is how to choose them there.
+ * The first is none: only the keybind (its keyboard key and its controller buttons) opens the window.
+ */
+export const STEPS_PAD_CHOICES: readonly { label: string; chord: string | null }[] = [
+  { label: "Keybind only", chord: null },
+  { label: "LB+RB", chord: "l+r" },
+  { label: "LB+LT", chord: "l+zl" },
+  { label: "RB+RT", chord: "r+zr" },
+  { label: "View+LT", chord: "minus+zl" },
+  { label: "View+RT", chord: "minus+zr" },
+];
+
+/** The chord of a `steps_pad` choice, or null for none (or a value out of range). */
+export function stepsPadChord(choice: unknown): string | null {
+  return typeof choice === "number" && Number.isInteger(choice) ? (STEPS_PAD_CHOICES[choice]?.chord ?? null) : null;
+}
+
+/** The game's other names for a few buttons, so a chord matches whichever the pad state uses. */
+const BUTTON_ALIASES: Record<string, readonly string[]> = {
+  ls: ["ls", "lstick", "leftStick"],
+  rs: ["rs", "rstick", "rightStick"],
+  minus: ["minus", "select", "back"],
+  plus: ["plus", "start"],
+};
+
+/** A chord's buttons in one order, so "zr+zl" and "zl+zr" are the same chord. */
+export function chordKey(chord: string | null | undefined): string {
+  if (!chord) return "";
+  return chord
+    .split("+")
+    .map((b) => b.trim().toLowerCase())
+    .filter((b) => b !== "")
+    .sort()
+    .join("+");
+}
+
+/** Whether every button of a chord is held in a pad state's `buttons`. */
+export function chordHeld(buttons: unknown, chord: string | null): boolean {
+  if (!chord || !isObject(buttons)) return false;
+  const parts = chordKey(chord).split("+");
+  if (parts.length === 0 || parts[0] === "") return false;
+  return parts.every((b) => (BUTTON_ALIASES[b] ?? [b]).some((name) => buttons[name] === true));
+}
+
+/** The keybind setting's own controller chord, `{ key, pad }`'s pad, or the default. */
+export function keybindPad(value: unknown, defaultPad = "l+r"): string {
+  const v = isObject(value) ? value : {};
+  return isString(v.pad) && v.pad.trim() !== "" ? v.pad : defaultPad;
+}
+
+/** The pause hint's buttons: the chosen chord when the player picked one, else the keybind's. */
+export function stepsHint(keyValue: unknown, choice: unknown): string {
+  const chosen = stepsPadChord(choice);
+  if (!chosen) return stepsKeyHint(keyValue);
+  const v = isObject(keyValue) ? keyValue : isString(keyValue) ? { key: keyValue } : {};
+  return stepsKeyHint({ ...v, pad: chosen });
 }

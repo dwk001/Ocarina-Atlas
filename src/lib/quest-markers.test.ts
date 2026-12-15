@@ -29,6 +29,18 @@ describe('buildChecklists', () => {
     expect(list?.done).toBe(3)
   })
 
+  it('reads a count of how many are left as the total less that', () => {
+    const nine = Array.from({ length: 9 }, (_, i) => goron(`g${i}`, 0.1 * i, 0.5))
+    const [list] = buildChecklists('fire', nine, [], { 'fire-gorons': 3, 'fire-gorons#peak': 8 })
+    expect(list?.done).toBe(6)
+    expect(list?.total).toBe(9)
+    expect(buildChecklists('fire', nine, [], { 'fire-gorons': 0, 'fire-gorons#peak': 8 })[0]?.done).toBe(9)
+    // A count-down at 0 that was never seen above 0 has not started.
+    expect(buildChecklists('fire', nine, [], { 'fire-gorons': 0 })[0]?.done).toBe(0)
+    // Ticks still count when they are more than the counter says.
+    expect(buildChecklists('fire', nine, ['fire-gorons:g0', 'fire-gorons:g1'], { 'fire-gorons': 9, 'fire-gorons#peak': 9 })[0]?.done).toBe(2)
+  })
+
   it('has nothing for a quest with no targets', () => {
     expect(buildChecklists('deku', [], [])).toEqual([])
     expect(buildChecklists(null, [], [])).toEqual([])

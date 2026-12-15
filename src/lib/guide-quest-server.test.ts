@@ -11,9 +11,12 @@ import {
   parseModstoreFound,
   parseQuestPost,
   projectFound,
+  questDetails,
   readModstore,
   resetGuideQuestForTests,
   resolveModstoreFilePath,
+  resolveQuestFilePath,
+  defaultModDir,
   sceneOfMap,
   setGuideQuestFeed,
   type QuestContext,
@@ -72,6 +75,15 @@ describe('buildQuestFeed', () => {
     expect(feed.quests[fire]?.steps.length).toBeGreaterThan(2)
     expect(feed.targets.map((t) => t.id)).toEqual(['fire-gorons'])
   })
+
+  it("gives each quest its goal and where each of its steps happens, by Atlas's place names", () => {
+    const feed = buildQuestFeed({ objectiveId: 'fire', stepIndex: 2, ticks: [] }, inFireTemple)
+    const fire = feed.quests.find((q) => q.id === 'fire')
+    expect(fire?.hint.length).toBeGreaterThan(0)
+    expect(fire?.places).toHaveLength(fire?.steps.length ?? -1)
+    expect(fire?.places.some((p) => typeof p === 'string' && p.length > 0)).toBe(true)
+    for (const quest of feed.quests) expect(quest.places).toHaveLength(quest.steps.length)
+  })
   it('gives the Atlas items of the place Link is in, in the game\'s metres', () => {
     const feed = buildQuestFeed({ objectiveId: 'fire', stepIndex: 0, ticks: [] }, inFireTemple)
     expect(feed.items.length).toBeGreaterThan(0)
@@ -87,6 +99,22 @@ describe('buildQuestFeed', () => {
   })
 })
 
+describe('the details file', () => {
+  it("carries each step's directions by quest, one list a step, lined up with the feed's steps", () => {
+    const feed = buildQuestFeed({ objectiveId: 'fire', stepIndex: 0, ticks: [] }, inFireTemple)
+    const fire = questDetails.quests.fire
+    expect(fire).toBeDefined()
+    expect(fire).toHaveLength(feed.quests.find((q) => q.id === 'fire')!.steps.length)
+    expect(fire!.every((step) => step.length > 0)).toBe(true)
+    expect(questDetails.rev).toMatch(/^[0-9a-f]{12}$/)
+    expect(feed.detailsRev).toBe(questDetails.rev)
+  })
+
+  it('says where the rusted switches are on the Hammer step', () => {
+    expect(questDetails.quests.fire![4]!.join(' ')).toMatch(/rusted switch/i)
+  })
+})
+
 describe('the guide file', () => {
   it('is written to the mod folder only when one is set, and switched off when Atlas stops', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-mod-'))
@@ -99,6 +127,9 @@ describe('the guide file', () => {
     expect(written.active).toBe(true)
     expect(written.seq).toBe(1)
     expect(written.current.objectiveId).toBe('fire')
+    expect(written.detailsRev).toBe(questDetails.rev)
+    const details = JSON.parse(fs.readFileSync(path.join(dir, 'src', 'atlas-guide-details.json'), 'utf8'))
+    expect(details).toEqual(questDetails)
     await clearGuideQuestFeed()
     expect(JSON.parse(fs.readFileSync(file, 'utf8')).active).toBe(false)
     expect(getGuideQuestFeed().active).toBe(false)
@@ -138,6 +169,13 @@ describe('reading back what the mod found', () => {
     })
   })
 
+  it('keeps the highest a counter was seen at, beside its count', () => {
+    expect(parseModstoreCounts(storeFile({ counts: { 'fire-gorons': 3, 'fire-gorons#peak': 8, 'nope#peak': 2 } }))).toEqual({
+      'fire-gorons': 3,
+      'fire-gorons#peak': 8,
+    })
+  })
+
   it('knows a scene by its map name', () => {
     expect(sceneOfMap('FireTemple')).toBe('FireTemple')
     expect(sceneOfMap('GerudoFortress_Adult')).toBe('GerudoFortress')
@@ -157,8 +195,28 @@ describe('reading back what the mod found', () => {
       path.join('Longshot', 'modstore', 'global', 'local~atlas-route-guide.json'),
     )
     expect(resolveModstoreFilePath({ HOME: '/home/d' }, 'linux')).toBe(
-      '/home/d/.local/share/longshot/modstore/global/local~atlas-route-guide.json',
+      path.join('/home/d', '.local', 'share', 'longshot', 'modstore', 'global', 'local~atlas-route-guide.json'),
     )
+  })
+
+  it('writes the feed into the mod in Longshot\'s default profile when no folder is set', () => {
+    const local = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-local-'))
+    const modDir = defaultModDir({ LOCALAPPDATA: local }, 'win32')
+    expect(modDir).toBe(path.join(local, 'Longshot', 'data', 'profiles', 'default', 'mods', 'local~atlas-route-guide'))
+    expect(defaultModDir({ LOCALAPPDATA: local }, 'linux')).toBeNull()
+    // Not there yet: nothing to write to.
+    expect(resolveQuestFilePath({ LOCALAPPDATA: local }, 'win32')).toBeNull()
+    fs.mkdirSync(modDir!, { recursive: true })
+    fs.writeFileSync(path.join(modDir!, 'mod.toml'), 'id = "local/atlas-route-guide"\n')
+    expect(resolveQuestFilePath({ LOCALAPPDATA: local }, 'win32')).toBe(path.join(modDir!, 'src', 'atlas-guide.json'))
+    // A folder that is set wins.
+    const other = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-mod-'))
+    fs.writeFileSync(path.join(other, 'mod.toml'), 'id = "x"\n')
+    expect(resolveQuestFilePath({ LOCALAPPDATA: local, OCARINA_ATLAS_ROUTE_MOD_DIR: other }, 'win32')).toBe(
+      path.join(other, 'src', 'atlas-guide.json'),
+    )
+    fs.rmSync(local, { recursive: true, force: true })
+    fs.rmSync(other, { recursive: true, force: true })
   })
 
   it('reads the file and is empty when the mod has not run', async () => {

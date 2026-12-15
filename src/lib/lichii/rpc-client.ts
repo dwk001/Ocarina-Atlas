@@ -36,6 +36,11 @@ type PendingRpc = {
   resolve: (val: Record<string, unknown> | null) => void
 }
 
+/** A slow reply alone is no disconnect. Drop the socket only after this many timeouts in a row. */
+export const TIMEOUTS_BEFORE_RESET = 3
+/** Replies still owed for calls that timed out. Past this many, the server is not answering: reconnect. */
+const MAX_ABANDONED = 8
+
 export type LichiiRpcClientOptions = {
   host?: string
   port?: number
@@ -64,6 +69,9 @@ export class LichiiRpcClient {
     resolve: (val: Record<string, unknown> | null) => void
   } | null = null
   private lastConnectFailureAt = 0
+  /** Ids of calls that timed out, oldest first. Their late replies are dropped when they arrive. */
+  private abandoned: number[] = []
+  private timeoutsInARow = 0
 
   constructor(options: LichiiRpcClientOptions = {}) {
     this.explicitHost = options.host
@@ -209,6 +217,8 @@ export class LichiiRpcClient {
       }
     }
     this.buffer = ''
+    this.abandoned = []
+    this.timeoutsInARow = 0
 
     const pendingInFlight = this.inFlight
     this.inFlight = null
@@ -246,7 +256,17 @@ export class LichiiRpcClient {
         parsed = null
       }
 
+      // A late reply to a call that timed out. The server answers in order, so one with no id is the oldest owed.
+      if (this.abandoned.length > 0) {
+        const late = parsed?.id ? this.abandoned.indexOf(parsed.id) : 0
+        if (late !== -1) {
+          this.abandoned.splice(late, 1)
+          continue
+        }
+      }
+
       if (this.inFlight && (!parsed?.id || parsed.id === this.inFlight.id)) {
+        this.timeoutsInARow = 0
         const cur = this.inFlight
         this.inFlight = null
         clearTimeout(cur.timer)
@@ -270,9 +290,19 @@ export class LichiiRpcClient {
     const id = this.reqId++
 
     const timer = setTimeout(() => {
-      if (this.inFlight?.id === id) {
+      if (this.inFlight?.id !== id) return
+      // The emulator can stall for a moment (a map load, the pause menu). Dropping the socket then also
+      // drops every cache built from it, and Atlas went blank for seconds while it searched memory again.
+      this.timeoutsInARow += 1
+      if (this.timeoutsInARow >= TIMEOUTS_BEFORE_RESET || this.abandoned.length >= MAX_ABANDONED) {
         this.resetSocket(true)
+        return
       }
+      const cur = this.inFlight
+      this.inFlight = null
+      this.abandoned.push(id)
+      cur.resolve(null)
+      void this.pump()
     }, next.timeoutMs)
 
     this.inFlight = { id, timer, resolve: next.resolve }
