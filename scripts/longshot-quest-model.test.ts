@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   actorSummary,
+  formatCount,
   isChecked,
   itemMarkers,
   markerId,
   matchTargets,
   parseGuideFile,
   sceneOf,
+  trackerLine,
+  wrapText,
   type GuideTarget,
 } from '../longshot-mod/mod/quest-model.ts'
 
@@ -86,12 +89,40 @@ describe('matchTargets', () => {
   })
 })
 
-describe('isChecked', () => {
-  it('counts a quest item done when the game says so or it was ticked in Atlas', () => {
-    const one = { key: '00000000000000aa', x: 0, y: 0, z: 0, done: false }
-    expect(isChecked(gorons, one, [])).toBe(false)
-    expect(isChecked(gorons, one, ['fire-gorons:00000000000000aa'])).toBe(true)
-    expect(isChecked(gorons, { ...one, done: true }, [])).toBe(true)
+describe('trackerLine', () => {
+  const found = [
+    { key: '00000000000000aa', x: 0, y: 0, z: 0, done: false },
+    { key: '00000000000000bb', x: 0, y: 0, z: 0, done: true },
+    { key: '00000000000000cc', x: 0, y: 0, z: 0, done: false },
+  ]
+  it('counts the game-done and ticked targets out of those found', () => {
+    const line = trackerLine(gorons, found, ['fire-gorons:00000000000000aa'])
+    expect(formatCount(line)).toBe('2/3')
+    expect(line.complete).toBe(false)
+    expect(isChecked(gorons, found[2]!, [])).toBe(false)
+  })
+  it('uses the known total and the game count when there is one', () => {
+    const line = trackerLine({ ...gorons, expected: 4 }, found, [], 4)
+    expect(formatCount(line)).toBe('4/4')
+    expect(line.complete).toBe(true)
+  })
+  it('shows an unknown total before anything is found', () => {
+    expect(formatCount(trackerLine(gorons, [], []))).toBe('0/?')
+  })
+  it('shows a counter that counts down as how many are left, as the game does', () => {
+    const left: GuideTarget = { ...gorons, countFlag: 'NumberOfCoughtGoron', countKind: 'left' }
+    expect(formatCount(trackerLine(left, found, [], 5, 6))).toBe('5 left')
+    expect(trackerLine(left, found, [], 5, 6).complete).toBe(false)
+    expect(formatCount(trackerLine(left, found, [], 0, 6))).toBe('Done')
+    // A counter never seen above 0 has not started: it is not done.
+    expect(trackerLine(left, found, [], 0, 0).complete).toBe(false)
+    expect(formatCount(trackerLine(left, found, [], 0))).toBe('0 left')
+    // No count read yet: the checks, as before.
+    expect(formatCount(trackerLine(left, found, []))).toBe('1/3')
+  })
+  it('reads the count-down kind from the guide file', () => {
+    const g = parseGuideFile({ ...guide, targets: [{ ...guide.targets[0], countFlag: 'NumberOfCoughtGoron', countKind: 'left' }] })
+    expect(g?.targets[0]?.countKind).toBe('left')
   })
 })
 
@@ -103,5 +134,23 @@ describe('itemMarkers', () => {
   })
   it('keeps marker ids short', () => {
     expect(markerId('t', 'x'.repeat(100))).toHaveLength(64)
+  })
+})
+
+describe('wrapText', () => {
+  it('breaks at spaces and keeps every line within the width', () => {
+    const lines = wrapText('Free each imprisoned Goron to get their key. Climb through the boulder maze and the fire walls to the Megaton Hammer.', 44)
+    expect(lines.length).toBeGreaterThan(2)
+    expect(lines.every((l) => l.length <= 44)).toBe(true)
+    expect(lines.join(' ')).toBe('Free each imprisoned Goron to get their key. Climb through the boulder maze and the fire walls to the Megaton Hammer.')
+  })
+  it('ends a cut-short text with dots', () => {
+    const lines = wrapText('one two three four five six seven eight nine ten', 10, 2)
+    expect(lines).toHaveLength(2)
+    expect(lines[1]?.endsWith('...')).toBe(true)
+    expect(lines.every((l) => l.length <= 10)).toBe(true)
+  })
+  it('splits a word longer than a line', () => {
+    expect(wrapText('abcdefghijkl', 5)).toEqual(['abcde', 'fghij', 'kl'])
   })
 })

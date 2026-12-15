@@ -1,11 +1,13 @@
 // Runs the Longshot mod's quest guide (quest-guide.tsx) against a small stand-in for the game: Atlas's guide file in,
-// map markers and the stored quest items out. The real check is a run in the game
+// map markers, the stored quest items and the tracker out. The real check is a run in the game
 // (see longshot-mod/README.md).
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 type Fn = (...args: unknown[]) => void
+type El = { type: unknown; props: Record<string, unknown> }
 
 const world = vi.hoisted(() => ({
+  settings: {} as Record<string, unknown>,
   file: null as unknown,
   clock: 0,
   every: [] as Fn[],
@@ -13,6 +15,7 @@ const world = vi.hoisted(() => ({
   loading: [] as Fn[],
   layers: {} as Record<string, unknown[]>,
   stored: {} as Record<string, unknown>,
+  mounts: [] as { el: unknown; options: unknown; open: boolean }[],
   actions: {} as Record<string, Fn[]>,
   player: { position: { x: 0, y: 0, z: 0 } },
   placements: [] as unknown[],
@@ -44,7 +47,7 @@ vi.mock('longshot/log', () => {
   const push = (m: string) => world.logs.push(m)
   return { default: { info: push, warn: push, error: push } }
 })
-vi.mock('longshot/settings', () => ({ default: { get: () => undefined }, changed: { on: () => {} } }))
+vi.mock('longshot/settings', () => ({ default: { get: (id: string) => world.settings[id] }, changed: { on: () => {} } }))
 vi.mock('longshot/input', () => ({
   action: (id: string) => ({ pressed: { on: (f: Fn) => (world.actions[id] ??= []).push(f) } }),
 }))
@@ -56,7 +59,79 @@ vi.mock('longshot/map', () => ({
   layer: (name: string) => ({ set: (markers: unknown[]) => (world.layers[name] = markers) }),
   pageAt: () => ({ page: 'FireTemple', floor: 1 }),
 }))
+vi.mock('longshot/ui', () => {
+  const tag = (name: string) => Object.assign(() => null, { displayName: name })
+  return {
+    Box: tag('Box'),
+    Icon: tag('Icon'),
+    Text: tag('Text'),
+    // Checks the values the way the game's styles() does at load: an alignment is a camelCase word from its list, and
+    // a word value is never a CSS-style hyphenated name (the game refused "flex-start").
+    styles: (o: Record<string, Record<string, unknown>>) => {
+      const align = ['start', 'end', 'flexStart', 'flexEnd', 'center', 'baseline', 'stretch']
+      const justify = ['start', 'end', 'flexStart', 'flexEnd', 'center', 'spaceBetween', 'spaceAround', 'spaceEvenly']
+      const allowed: Record<string, string[]> = { alignItems: align, alignSelf: align, alignContent: align, justifyContent: justify }
+      for (const [name, style] of Object.entries(o)) {
+        for (const [prop, value] of Object.entries(style)) {
+          if (typeof value !== 'string' || value.startsWith('$')) continue
+          if (allowed[prop] && !allowed[prop].includes(value)) throw new TypeError(`styles()'s ${name}.${prop} is not one of ${allowed[prop].join(', ')} (it was "${value}")`)
+          if (/^[a-z]+(-[a-z]+)+$/.test(value)) throw new TypeError(`styles()'s ${name}.${prop} uses a hyphenated name ("${value}")`)
+        }
+      }
+      return Object.fromEntries(Object.keys(o).map((k) => [k, k]))
+    },
+    mount: (el: unknown, options: unknown) => {
+      const m = { el, options, open: false }
+      world.mounts.push(m)
+      return {
+        update: (next: unknown) => (m.el = next),
+        open: () => (m.open = true),
+        close: () => (m.open = false),
+        get isOpen() {
+          return m.open
+        },
+      }
+    },
+  }
+})
+// The test runner compiles TSX in its development mode (jsxDEV), the game in its own: both are stood in for here.
+vi.mock('longshot/ui/jsx-runtime', () => {
+  const jsx = (type: unknown, props: Record<string, unknown>) => ({ type, props })
+  return { jsx, jsxs: jsx, Fragment: 'Fragment' }
+})
+vi.mock('longshot/ui/jsx-dev-runtime', () => {
+  const jsxDEV = (type: unknown, props: Record<string, unknown>) => ({ type, props })
+  return { jsxDEV, Fragment: 'Fragment' }
+})
+
 const flush = () => new Promise((r) => setTimeout(r, 0))
+
+/** Renders an element tree's function components (not the stand-in primitives) and gives all the text in it. */
+function textOf(node: unknown): string {
+  if (node === null || node === undefined || typeof node === 'boolean') return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join(' ')
+  const el = node as El
+  if (typeof el.type === 'function' && !('displayName' in el.type)) return textOf((el.type as (p: unknown) => unknown)(el.props))
+  const own = [el.props.title, el.props.label, el.props.options].filter((v) => v !== undefined)
+  return [...own.map(textOf), textOf(el.props.children)].join(' ')
+}
+
+/** Every text the tree draws, with the most lines it may take, after rendering the function components. */
+function textsOf(node: unknown, out: { text: string; maxLines: unknown }[] = []): { text: string; maxLines: unknown }[] {
+  if (node === null || node === undefined || typeof node !== 'object') return out
+  if (Array.isArray(node)) {
+    for (const n of node) textsOf(n, out)
+    return out
+  }
+  const el = node as El
+  if (typeof el.type === 'function' && !('displayName' in el.type)) return textsOf((el.type as (p: unknown) => unknown)(el.props), out)
+  if (typeof el.type === 'function' && (el.type as { displayName?: string }).displayName === 'Text') {
+    out.push({ text: textOf(el.props.children), maxLines: el.props.maxLines })
+    return out
+  }
+  return textsOf(el.props.children, out)
+}
 
 const guideFile = (over: Record<string, unknown> = {}) => ({
   version: 1,
@@ -111,6 +186,46 @@ describe('the quest guide in the game', () => {
     const items = world.layers['atlas-items'] as { id: string; icon: { file?: string } }[]
     expect(items.map((m) => m.id)).toEqual(['i:gs-fire-1'])
     expect(items[0]?.icon.file).toBe('images/item-skulltula.png')
+  })
+
+  // The game draws a component again only when its props change, so each redraw gives the tracker a new one.
+  it('hands the tracker new props on each redraw, so the game draws it again', () => {
+    const tracker = world.mounts.find((m) => (m.options as { id?: string })?.id === 'tracker')
+    if (!tracker) throw new Error('no tracker mounted')
+    const before = tracker.el as El
+    for (const f of world.every) f()
+    expect((tracker.el as El).props).not.toEqual(before.props)
+  })
+
+  it('keeps the tracker to the quest and its objective with the count', () => {
+    const hud = world.mounts.find((m) => (m.options as { surface?: string })?.surface === 'hud')
+    const text = textOf(hud?.el)
+    expect(text).toContain('Clear the Fire Temple')
+    expect(text).toContain('Free the captive Gorons')
+    expect(text).toContain('1/2')
+    expect(text).not.toContain('Free each Goron')
+    expect(textsOf(hud?.el)).toHaveLength(3)
+  })
+
+  it('adds one short step line when asked, and never lets a long step run on', async () => {
+    const long = 'Free each imprisoned Goron to get their key. Climb through the boulder maze and the fire walls to the Megaton Hammer.'
+    world.settings.tracker_step = true
+    world.file = guideFile({ seq: 5, current: { objectiveId: 'fire', title: 'Clear the Fire Temple', chapter: 'Adult', hint: '', stepIndex: 3, stepCount: 6, step: long } })
+    for (const f of world.every) f()
+    await flush()
+    const hud = world.mounts.find((m) => (m.options as { surface?: string })?.surface === 'hud')
+    const texts = textsOf(hud?.el)
+    expect(texts).toHaveLength(4)
+    for (const t of texts) {
+      expect(t.maxLines).toBe(1)
+      expect(t.text.trim().length).toBeLessThanOrEqual(40)
+    }
+    expect(texts.map((t) => t.text.trim())).toContain('Free the captive Gorons')
+    expect(texts.some((t) => t.text.startsWith('Free each imprisoned Goron') && t.text.endsWith('...'))).toBe(true)
+    world.settings.tracker_step = undefined
+    for (const f of world.every) f()
+    await flush()
+    expect(textsOf(world.mounts.find((m) => (m.options as { surface?: string })?.surface === 'hud')?.el)).toHaveLength(3)
   })
 
   it('checks off the nearest quest item with its key, and Atlas sees it', () => {

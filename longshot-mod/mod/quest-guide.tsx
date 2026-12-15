@@ -7,6 +7,7 @@
 //   - quest item markers: each thing the step asks for (each captive Goron) as a marker on the pause map and the
 //     minimap, checked off once done;
 //   - Atlas items (Gold Skulltulas, Pieces of Heart, Heart Containers, beans, fairies, bottles) on both maps;
+//   - a small quest tracker on the HUD: the quest, its next step and "Free the Gorons 3/6";
 // The things to find are read from the game's own placements, where the game puts them, and written to the mod's
 // storage so Atlas can show them on its map too. Nothing here writes to the game, its memory or its saves.
 //
@@ -24,17 +25,21 @@ import { action } from "longshot/input";
 import { read } from "longshot/content";
 import { global as store } from "longshot/storage";
 import { layer, pageAt } from "longshot/map";
+import { Box, Icon, Text, mount, styles } from "longshot/ui";
 import {
   ITEM_GAME_ICON,
   ITEM_ICONS,
   TARGET_ICON,
   actorSummary,
+  formatCount,
   isChecked,
   itemMarkers,
   markerId,
   matchTargets,
   parseGuideFile,
   sceneOf,
+  trackerLine,
+  wrapText,
   type FoundStore,
   type FoundTarget,
   type GuideFile,
@@ -57,7 +62,7 @@ let mapName: string | null = null;
 let loading = false;
 /** The quest items found on each map, as Atlas reads them back from the mod's storage. */
 let found: FoundStore = readFound();
-/** The game's own counts of the quest items done, for targets that have one (the carpenters freed). Atlas reads them back. */
+/** The game's own counts of the quest items done, for targets that have one (the carpenters freed). */
 let counts: Record<string, number> = readCounts();
 
 const has = (feature: string): boolean => {
@@ -115,6 +120,16 @@ function saveCounts(): void {
   } catch (e) {
     log.warn(`Atlas Quest Guide: could not store the counts: ${String(e)}`);
   }
+}
+
+/** Every quest item found for a target, on every map of its scene. */
+function foundFor(targetId: string, scene: string): FoundTarget[] {
+  const out: FoundTarget[] = [];
+  for (const [map, entry] of Object.entries(found.maps)) {
+    if (sceneOf(map) !== scene) continue;
+    out.push(...(entry.targets[targetId] ?? []));
+  }
+  return out;
 }
 
 // ---- Reading Atlas's guide ----
@@ -227,8 +242,16 @@ function readCountFlags(): void {
     if (!target.countFlag) continue;
     try {
       const value = Number(flags.get(target.countFlag));
-      if (Number.isFinite(value) && counts[target.id] !== value) {
-        counts[target.id] = Math.max(0, Math.min(64, Math.round(value)));
+      if (!Number.isFinite(value)) continue;
+      const count = Math.max(0, Math.min(64, Math.round(value)));
+      // The highest the counter was seen at, so a count-down at 0 reads as done only after it was above 0.
+      const peakKey = `${target.id}#peak`;
+      if (count > (counts[peakKey] ?? 0)) {
+        counts[peakKey] = count;
+        changedAny = true;
+      }
+      if (counts[target.id] !== count) {
+        counts[target.id] = count;
         changedAny = true;
       }
     } catch {
@@ -319,10 +342,84 @@ function setLayer(target: Layer, markers: Marker[]): void {
   }
 }
 
+// ---- The HUD tracker ----
+
+const s = styles({
+  hud: { flexDirection: "column", gap: "$space.1", padding: "$space.3", background: "$shade", borderRadius: "$radius", maxSize: { width: 520 } },
+  quest: { color: "$accent", fontSize: "$text.body", fontWeight: "bold" },
+  step: { color: "$ink", fontSize: "$text.small" },
+  line: { flexDirection: "row", gap: "$space.2", alignItems: "center" },
+  lineText: { color: "$ink", fontSize: "$text.small", flexGrow: 1 },
+  count: { color: "$inkBright", fontSize: "$text.small", fontWeight: "bold", fontVariantNumeric: "tabular" },
+  doneText: { color: "$muted", fontSize: "$text.small", flexGrow: 1 },
+  mark: { size: { width: 20, height: 20 }, color: "$good" },
+  bullet: { size: { width: 20, height: 20 }, color: "$muted" },
+});
+
+type Line = { label: string; count: string; complete: boolean };
+
+function trackerLines(): Line[] {
+  if (!guide) return [];
+  return guide.targets.map((target) => {
+    const line = trackerLine(target, foundFor(target.id, target.scene), guide?.ticks ?? [], counts[target.id], counts[`${target.id}#peak`]);
+    return { label: line.label, count: formatCount(line), complete: line.complete };
+  });
+}
+
+/** Characters a tracker line holds at its widest. The size setting scales the whole tracker, so this holds at any size. */
+const TRACKER_CHARS = 40;
+
+/**
+ * The tracker, kept small like a quest log's side tracker: the quest's name, then one line an objective with its count
+ * ("Free the Gorons 0/9"). The step's own text stays in the steps window and the Quest Guide tab; it shows here
+ * only as one short line, when the step has no objectives to count or the player turns it on. Every line is a one-line
+ * text cut to fit, because the game sizes a wrapping text as one line high and the next row then draws over it.
+ */
+/** `rev` changes on each redraw: the game draws a component again only when its props change, and this one reads state. */
+function Tracker({ showStep }: { showStep: boolean; rev: number }) {
+  const current = guide?.current;
+  if (!current) return <Box />;
+  const lines = trackerLines();
+  const step = current.step && (showStep || lines.length === 0) ? wrapText(current.step, TRACKER_CHARS, 1)[0] : undefined;
+  return (
+    <Box style={s.hud} density={Math.min(1, Math.max(0.5, setting("tracker_size", 80) / 100))}>
+      <Text style={s.quest} maxLines={1}>
+        {wrapText(current.title, TRACKER_CHARS, 1)[0] ?? ""}
+      </Text>
+      {step ? (
+        <Text style={s.step} maxLines={1}>
+          {step}
+        </Text>
+      ) : null}
+      {lines.map((line) => (
+        <Box key={line.label} style={s.line}>
+          <Icon name={line.complete ? "check" : "dot"} style={line.complete ? s.mark : s.bullet} />
+          <Text style={line.complete ? s.doneText : s.lineText} maxLines={1}>
+            {wrapText(line.label, TRACKER_CHARS - 6, 1)[0] ?? ""}
+          </Text>
+          <Text style={s.count} maxLines={1}>
+            {line.count}
+          </Text>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+let hud: ReturnType<typeof mount> | null = null;
+let trackerRev = 0;
+
+function drawTracker(): void {
+  if (!hud) return;
+  const on = setting("tracker", true) && fresh();
+  hud.update(on ? <Tracker showStep={setting("tracker_step", false)} rev={++trackerRev} /> : <Box />);
+}
+
 // ---- Putting it together ----
 
 function refresh(): void {
   drawMarkers();
+  drawTracker();
 }
 
 function tryStart(what: string, start: () => void): void {
@@ -343,12 +440,16 @@ export async function startQuestGuide(): Promise<void> {
     if (!has("map.layer.minimap")) log.info("Atlas Quest Guide: this build shows the markers on the pause map only, not the minimap.");
   });
 
+  tryStart("the quest tracker", () => {
+    hud = mount(<Box />, { surface: "hud", region: "top-right", id: "tracker", title: "Quest tracker" });
+  });
+
   tryStart("the check-off key", () => {
     action("quest_check_key").pressed.on(() => checkNearest());
   });
 
   tryStart("the settings", () => {
-    for (const id of ["quest_markers", "atlas_items", "hide_collected"]) {
+    for (const id of ["quest_markers", "atlas_items", "hide_collected", "tracker", "tracker_size", "tracker_step"]) {
       settingChanged.on(id, () => refresh());
     }
   });
@@ -364,7 +465,7 @@ export async function startQuestGuide(): Promise<void> {
     if (fresh() !== wasFresh) {
       wasFresh = fresh();
       refresh();
-    }
+    } else drawTracker();
   });
 
   game.mapLoading.on(() => {
