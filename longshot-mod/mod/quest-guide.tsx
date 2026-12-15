@@ -45,6 +45,7 @@ import {
   startQuestIndex,
   stepsView,
   trackerLine,
+  wrapText,
   type FoundStore,
   type FoundTarget,
   type GuideFile,
@@ -356,6 +357,7 @@ const s = styles({
   stepTodo: { color: "$ink", flexGrow: 1, flexShrink: 1 },
   stepDone: { color: "$muted", flexGrow: 1, flexShrink: 1 },
   stepNow: { color: "$accent", fontWeight: "bold", flexGrow: 1, flexShrink: 1 },
+  stepLines: { flexDirection: "column", flexGrow: 1, flexShrink: 1 },
   mark: { size: { width: 20, height: 20 }, color: "$good" },
   bullet: { size: { width: 20, height: 20 }, color: "$muted" },
   body: { flexDirection: "column", gap: "$space.2", flexGrow: 1 },
@@ -372,27 +374,38 @@ function trackerLines(): Line[] {
   });
 }
 
+/** Characters a tracker line holds at its widest. The size setting scales the whole tracker, so this holds at any size. */
+const TRACKER_CHARS = 44;
+
+/**
+ * The tracker: one row a line, each a one-line text, stacked top to bottom. Long text is broken into lines here rather
+ * than left to wrap, because the game sizes a wrapping text as one line high and the next row then draws over it.
+ */
 function Tracker({ detail }: { detail: boolean }) {
   const current = guide?.current;
   if (!current) return <Box />;
   const lines = trackerLines();
+  const stepText = current.step ? (detail ? `${current.stepIndex + 1}/${current.stepCount}: ${current.step}` : current.step) : null;
+  const stepLines = stepText ? wrapText(stepText, TRACKER_CHARS, detail ? 3 : 1) : [];
   return (
     <Box style={s.hud} density={Math.min(1, Math.max(0.5, setting("tracker_size", 80) / 100))}>
       <Text style={s.quest} maxLines={1}>
-        {current.title}
+        {wrapText(current.title, TRACKER_CHARS - 6, 1)[0] ?? ""}
       </Text>
-      {current.step ? (
-        <Text style={s.step} maxLines={detail ? 3 : 1}>
-          {detail ? `${current.stepIndex + 1}/${current.stepCount}: ${current.step}` : current.step}
+      {stepLines.map((text, i) => (
+        <Text key={`step-${i}`} style={s.step} maxLines={1}>
+          {text}
         </Text>
-      ) : null}
+      ))}
       {lines.map((line) => (
         <Box key={line.label} style={s.line}>
           <Icon name={line.complete ? "check" : "dot"} style={line.complete ? s.mark : s.bullet} />
           <Text style={line.complete ? s.doneText : s.lineText} maxLines={1}>
-            {line.label}
+            {wrapText(line.label, TRACKER_CHARS - 10, 1)[0] ?? ""}
           </Text>
-          <Text style={s.count}>{line.count}</Text>
+          <Text style={s.count} maxLines={1}>
+            {line.count}
+          </Text>
         </Box>
       ))}
     </Box>
@@ -409,6 +422,9 @@ function drawTracker(): void {
 
 // ---- A quest's steps, for the pause tab and the window ----
 
+/** Characters a step line holds in the window and the pause tab. Wrapped here, one text a line, as in the tracker. */
+const STEP_CHARS = 64;
+
 function Steps({ quest }: { quest: GuideQuest }) {
   const steps = stepsView(quest, guide?.current ?? null);
   if (steps.length === 0) return <Note tone="muted">Atlas has no steps for this quest.</Note>;
@@ -417,7 +433,13 @@ function Steps({ quest }: { quest: GuideQuest }) {
       {steps.map((step) => (
         <Box key={String(step.index)} style={s.stepRow}>
           <Icon name={step.state === "done" ? "check" : step.state === "current" ? "chevron-right" : "dot"} style={step.state === "done" ? s.mark : s.bullet} />
-          <Text style={step.state === "done" ? s.stepDone : step.state === "current" ? s.stepNow : s.stepTodo}>{step.text}</Text>
+          <Box style={s.stepLines}>
+            {wrapText(step.text, STEP_CHARS).map((text, i) => (
+              <Text key={`line-${i}`} style={step.state === "done" ? s.stepDone : step.state === "current" ? s.stepNow : s.stepTodo} maxLines={1}>
+                {text}
+              </Text>
+            ))}
+          </Box>
         </Box>
       ))}
     </>

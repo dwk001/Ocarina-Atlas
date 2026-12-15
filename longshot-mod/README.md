@@ -17,8 +17,9 @@ Since 0.2.0 it also has a **quest guide**, from the same walkthrough:
 - **A quest tracker** at the side of the screen: the quest, its next step and counts like
   "Free the captive Gorons 3/6".
 - **A Quest Guide tab** in the pause menu (after Collection): every quest, each opening to its Atlas steps.
-- **A steps window**: press its key (F6 unless you bind another) or the **Quest steps** button on the pause menu's
-  System page, or **Steps window** (X) on the Quest Guide tab. It shows the quest Atlas is on with the done steps
+- **A steps window**: press F6, or L+R on a controller (hold L, press R), from any page of the pause menu or in
+  play; or the **Quest steps** button on the pause menu's System page, or **Steps window** (X) on the Quest Guide
+  tab. It shows the quest Atlas is on with the done steps
   checked off; Left and Right switch quests.
 
 It is the same route Atlas draws on its map in walkthrough mode. The mod only reads the game's state (Link's
@@ -77,8 +78,8 @@ In the mod's settings page (Mods tab):
   part on or off.
 - **Quest tracker size** (50 to 100%) and **Quest tracker detail** (next step only, or the step number and its full
   text). Move the tracker on the HUD layout page; the game does not let a HUD element be dragged to a size.
-- **Quest steps window** (F6) and **Check off nearest quest item** (F7) are keys you can bind, a controller button
-  too.
+- **Quest steps window** (F6, or L+R on a controller) and **Check off nearest quest item** (F7) are keys you can
+  bind in the Mods tab, a controller button too.
 
 How the pieces talk: Atlas writes `src/atlas-guide.json` here (the quests, their steps, where the walkthrough is,
 the quest items to find and the area's Atlas items), as it writes the route. The mod reads the game's own
@@ -91,6 +92,8 @@ What is approximate or not possible:
 
 - **Threads of Time itself can't be changed.** A mod cannot change the game's own pause pages or tell which row is
   highlighted on them, so the steps are in the Quest Guide tab and the steps window instead, opened from any page.
+  For the same reason the window's button can't be added to the hints along the bottom of Threads of Time: a mod's
+  button hints show only on its own page, so the Quest Guide tab's bottom row lists **Steps window** (X).
 - **Which actors are the quest items is a guess** until a game run confirms it (the Gorons by an actor name with
   "Goron" in it, leaving out Darunia and the shop Goron). The log names what it found on each map, on a line
   starting `Atlas Quest Guide: FireTemple:`, and the actor names like it, so a wrong guess can be fixed in
@@ -142,7 +145,7 @@ in the first run. Atlas on, walkthrough mode on, the map open on the place you a
    the same numbered dots. Free one, press F7 beside it: its marker should turn to the done look, and Atlas's
    checklist tick it within a few seconds.
 7. **Tracker and steps.** The tracker should show the quest, its step and the Goron count. Pause: the Quest Guide
-   tab lists every quest. Press F6 (or the System page's Quest steps): the window opens on the current quest, done
+   tab lists every quest. Press F6 or L+R on a controller (or the System page's Quest steps): the window opens on the current quest, done
    steps ticked; Left and Right switch quests.
 8. **Is the loading hang the mod's?** If a load hangs, note where, then try the same load once with the mod off
    (start Longshot normally instead of `mod run`). A hang without the mod is Longshot's.
