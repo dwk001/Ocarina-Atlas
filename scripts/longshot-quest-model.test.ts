@@ -13,6 +13,7 @@ import {
   stepsView,
   trackerLine,
   type GuideQuest,
+  stepsKeyHint,
   wrapText,
   type GuideTarget,
 } from '../longshot-mod/mod/quest-model.ts'
@@ -160,5 +161,19 @@ describe('wrapText', () => {
   })
   it('splits a word longer than a line', () => {
     expect(wrapText('abcdefghijkl', 5)).toEqual(['abcde', 'fghij', 'kl'])
+  })
+})
+
+describe('stepsKeyHint', () => {
+  it('names the chord as the pause bar labels the pad, then the key', () => {
+    expect(stepsKeyHint({ key: 'F6', pad: 'L+R' })).toBe('LB+RB or F6')
+    expect(stepsKeyHint({ key: 'F6', pad: 'zl+zr' })).toBe('LT+RT or F6')
+  })
+
+  it("falls back to the mod's own chord, and leaves out a key the player cleared", () => {
+    expect(stepsKeyHint({ key: 'F6', pad: null })).toBe('LB+RB or F6')
+    expect(stepsKeyHint({ key: '', pad: 'Minus' })).toBe('View')
+    expect(stepsKeyHint(null)).toBe('LB+RB')
+    expect(stepsKeyHint('F6')).toBe('LB+RB or F6')
   })
 })

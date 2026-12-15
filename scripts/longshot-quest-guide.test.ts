@@ -16,7 +16,9 @@ const world = vi.hoisted(() => ({
   loading: [] as Fn[],
   layers: {} as Record<string, unknown[]>,
   stored: {} as Record<string, unknown>,
-  mounts: [] as { el: unknown; options: unknown; open: boolean }[],
+  mounts: [] as { el: unknown; first: unknown; options: unknown; open: boolean }[],
+  paused: [] as Fn[],
+  pageActive: false,
   actions: {} as Record<string, Fn[]>,
   pageBody: null as unknown,
   footer: [] as Fn[],
@@ -32,6 +34,7 @@ vi.mock('longshot/game', () => ({
     mapLoading: { on: (f: Fn) => world.loading.push(f) },
     mapLoaded: { on: (f: Fn) => world.loaded.push(f) },
   },
+  paused: { on: (f: Fn) => world.paused.push(f) },
   pauseMenu: { addButton: () => ({ pressed: { on: (f: Fn) => world.systemButton.push(f) } }) },
   flags: { get: () => 0 },
 }))
@@ -88,7 +91,7 @@ vi.mock('longshot/ui', () => {
       return Object.fromEntries(Object.keys(o).map((k) => [k, k]))
     },
     mount: (el: unknown, options: unknown) => {
-      const m = { el, options, open: false }
+      const m = { el, first: el, options, open: false }
       world.mounts.push(m)
       return {
         update: (next: unknown) => (m.el = next),
@@ -105,6 +108,8 @@ vi.mock('longshot/ui', () => {
         return { update: (next: unknown) => (world.pageBody = next) }
       },
       onEnter: { on: () => {} },
+      onExit: { on: () => {} },
+      isActive: () => world.pageActive,
       addFooterButton: () => ({ pressed: { on: (f: Fn) => world.footer.push(f) } }),
     }),
   }
@@ -287,6 +292,40 @@ describe('the quest guide in the game', () => {
     expect(win?.open).toBe(false)
     for (const f of world.footer) f()
     expect(win?.open).toBe(true)
+  })
+
+  // The game draws a component again only when its props change (ui.md, "A big tree over a few frames"). The steps
+  // window is mounted before Atlas's guide is read, so an update that gave it the same props kept its first drawing:
+  // "Open the walkthrough in Ocarina Atlas" while the tracker showed the quest.
+  it('hands the steps window, the tab and the tracker new props on each redraw, so the game draws them again', () => {
+    const win = world.mounts.find((m) => (m.options as { focus?: boolean })?.focus)
+    const first = win?.first as El
+    if (!win?.open) for (const f of world.actions.quest_steps_key ?? []) f()
+    const now = win?.el as El
+    expect(now.type).toBe(first.type)
+    expect(now.props).not.toEqual(first.props)
+    expect(textOf(now)).toContain('Free each Goron')
+    const tracker = world.mounts.find((m) => (m.options as { id?: string })?.id === 'tracker')
+    if (!tracker) throw new Error('no tracker mounted')
+    const before = tracker.el as El
+    for (const f of world.every) f()
+    expect((tracker.el as El).props).not.toEqual(before.props)
+  })
+
+  it('names the steps buttons in its own hint while the game is paused, but not on its own tab', () => {
+    const hint = world.mounts.find((m) => (m.options as { id?: string })?.id === 'steps-hint')
+    expect(hint?.options).toMatchObject({ surface: 'hud', region: 'bottom-right', hideWithGame: false })
+    world.settings.quest_steps_key = { key: 'F6', pad: 'L+R' }
+    for (const f of world.paused) f({ game: true, paused: true })
+    expect(textOf(hint?.el)).toContain('Quest steps')
+    expect(textOf(hint?.el)).toContain('LB+RB or F6')
+    world.pageActive = true
+    for (const f of world.paused) f({ game: true, paused: true })
+    expect(textOf(hint?.el).trim()).toBe('')
+    world.pageActive = false
+    for (const f of world.paused) f({ game: false, paused: false })
+    expect(textOf(hint?.el).trim()).toBe('')
+    delete world.settings.quest_steps_key
   })
 
   it('hides the markers when Atlas stops writing', async () => {

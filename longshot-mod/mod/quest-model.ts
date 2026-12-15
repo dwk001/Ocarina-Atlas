@@ -279,3 +279,24 @@ export function itemMarkers(items: readonly GuideItem[], filter: ItemFilter): It
 export function markerId(prefix: string, id: string): string {
   return `${prefix}:${id}`.slice(0, 64);
 }
+
+/** The game's button names (the Switch's) as an Xbox pad labels them, for the shoulders and the two small buttons. */
+const PAD_LABELS: Record<string, string> = { L: "LB", R: "RB", ZL: "LT", ZR: "RT", PLUS: "Menu", MINUS: "View" };
+
+/**
+ * The steps key as the pause-menu hint names it: the controller chord as the pause menu's own bar labels the pad
+ * ("LB+RB"), then the keyboard key ("LB+RB or F6"). `value` is the keybind setting's value, `{ key, pad }`; a chord
+ * the value does not give is the mod's own default (L+R).
+ */
+export function stepsKeyHint(value: unknown, defaultPad = "L+R"): string {
+  const v = (isObject(value) ? value : isString(value) ? { key: value } : {}) as { key?: unknown; pad?: unknown };
+  const pad = isString(v.pad) && v.pad.trim() !== "" ? v.pad : defaultPad;
+  const padText = pad
+    .split("+")
+    .map((b) => b.trim())
+    .filter((b) => b !== "")
+    .map((b) => PAD_LABELS[b.toUpperCase()] ?? (b.length <= 2 ? b.toUpperCase() : b[0]!.toUpperCase() + b.slice(1)))
+    .join("+");
+  const key = isString(v.key) && v.key.trim() !== "" ? v.key : null;
+  return key ? `${padText} or ${key}` : padText;
+}

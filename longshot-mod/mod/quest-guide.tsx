@@ -43,6 +43,7 @@ import {
   parseGuideFile,
   sceneOf,
   startQuestIndex,
+  stepsKeyHint,
   stepsView,
   trackerLine,
   wrapText,
@@ -73,6 +74,14 @@ let found: FoundStore = readFound();
 let counts: Record<string, number> = readCounts();
 /** The quest the steps window shows, by its place in the guide's list. */
 let windowQuest = 0;
+/**
+ * Counts every redraw. The game draws a component again only when its props change, and these components read the
+ * mod's own state rather than props, so each redraw hands them a new `rev`: without it a window mounted before Atlas's
+ * guide was read kept showing "Open the walkthrough" for good.
+ */
+let rev = 0;
+/** Whether the game's own pause menu is open, from the game's `paused` event. */
+let gamePaused = false;
 
 const has = (feature: string): boolean => {
   try {
@@ -362,6 +371,17 @@ const s = styles({
   bullet: { size: { width: 20, height: 20 }, color: "$muted" },
   body: { flexDirection: "column", gap: "$space.2", flexGrow: 1 },
   scroll: { flexGrow: 1, gap: "$space.1" },
+  hint: {
+    flexDirection: "row",
+    gap: "$space.2",
+    alignItems: "center",
+    padding: { left: "$space.3", right: "$space.3", top: "$space.1", bottom: "$space.1" },
+    background: "$shade",
+    borderRadius: "$radius.pill",
+    margin: { bottom: 96, right: 24 },
+  },
+  hintLabel: { color: "$ink", fontSize: "$text.small" },
+  hintKeys: { color: "$inkBright", fontSize: "$text.small", fontWeight: "bold" },
 });
 
 type Line = { label: string; count: string; complete: boolean };
@@ -383,7 +403,7 @@ const TRACKER_CHARS = 32;
  * only as one short line, when the step has no objectives to count or the player turns it on. Every line is a one-line
  * text cut to fit, because the game sizes a wrapping text as one line high and the next row then draws over it.
  */
-function Tracker({ showStep }: { showStep: boolean }) {
+function Tracker({ showStep }: { showStep: boolean; rev: number }) {
   const current = guide?.current;
   if (!current) return <Box />;
   const lines = trackerLines();
@@ -418,7 +438,7 @@ let hud: ReturnType<typeof mount> | null = null;
 function drawTracker(): void {
   if (!hud) return;
   const on = setting("tracker", true) && fresh();
-  hud.update(on ? <Tracker showStep={setting("tracker_step", false)} /> : <Box />);
+  hud.update(on ? <Tracker showStep={setting("tracker_step", false)} rev={++rev} /> : <Box />);
 }
 
 // ---- A quest's steps, for the pause tab and the window ----
@@ -447,7 +467,7 @@ function Steps({ quest }: { quest: GuideQuest }) {
   );
 }
 
-function QuestGuidePage() {
+function QuestGuidePage(_: { rev: number }) {
   if (!guide || guide.quests.length === 0) {
     return <Note tone="muted">Open the walkthrough in Ocarina Atlas, and its quests show here.</Note>;
   }
@@ -468,7 +488,7 @@ function QuestGuidePage() {
   );
 }
 
-function StepsWindow() {
+function StepsWindow(_: { rev: number }) {
   const quests = guide?.quests ?? [];
   const quest = quests[windowQuest];
   return (
@@ -502,11 +522,11 @@ let pageBody: { update(el: unknown): void } | null = null;
 let stepsWindow: (ReturnType<typeof mount> & { open(): void; close(): void; isOpen: boolean }) | null = null;
 
 function drawPage(): void {
-  pageBody?.update(<QuestGuidePage />);
+  pageBody?.update(<QuestGuidePage rev={++rev} />);
 }
 
 function drawWindow(): void {
-  if (stepsWindow?.isOpen) stepsWindow.update(<StepsWindow />);
+  if (stepsWindow?.isOpen) stepsWindow.update(<StepsWindow rev={++rev} />);
 }
 
 function openSteps(): void {
@@ -516,8 +536,44 @@ function openSteps(): void {
     return;
   }
   windowQuest = startQuestIndex(guide?.quests ?? []);
-  stepsWindow.update(<StepsWindow />);
+  stepsWindow.update(<StepsWindow rev={++rev} />);
   stepsWindow.open();
+}
+
+// ---- The pause menu hint ----
+
+/**
+ * A mod cannot add to the game's own button bar at the foot of a stock pause tab (Threads of Time's "See Tapestry",
+ * "Back"), and cannot tell which stock tab is open. So while the game's pause menu is open the mod draws its own small
+ * hint at the bottom right, over the bar, naming the steps window's buttons; on the Quest Guide tab it hides, as that
+ * tab's own bar has its Steps window button.
+ */
+function PauseHint({ keys }: { keys: string }) {
+  return (
+    <Box style={s.hint}>
+      <Text style={s.hintLabel} maxLines={1}>
+        Quest steps
+      </Text>
+      <Text style={s.hintKeys} maxLines={1}>
+        {keys}
+      </Text>
+    </Box>
+  );
+}
+
+let hint: ReturnType<typeof mount> | null = null;
+let questPage: { isActive(): boolean } | null = null;
+
+function drawHint(): void {
+  if (!hint) return;
+  let onOwnTab = false;
+  try {
+    onOwnTab = questPage?.isActive() ?? false;
+  } catch {
+    onOwnTab = false;
+  }
+  const show = gamePaused && !onOwnTab;
+  hint.update(show ? <PauseHint keys={stepsKeyHint(setting<unknown>("quest_steps_key", null))} /> : <Box />);
 }
 
 // ---- Putting it together ----
@@ -554,8 +610,13 @@ export async function startQuestGuide(): Promise<void> {
   tryStart("the Quest Guide tab", () => {
     if (!has("game.pauseMenu.addPage")) throw new Error("this game build cannot add pause menu tabs");
     const page = createPausePage({ id: "quest-guide", label: "Quest Guide" }, { after: "collection" });
-    pageBody = page.mount(<QuestGuidePage />);
-    page.onEnter.on(() => drawPage());
+    pageBody = page.mount(<QuestGuidePage rev={++rev} />);
+    questPage = page;
+    page.onEnter.on(() => {
+      drawPage();
+      drawHint();
+    });
+    page.onExit?.on(() => drawHint());
     if (has("game.pauseMenu.addFooterButton")) {
       const button = page.addFooterButton({ label: "Steps window", button: "x" });
       button.pressed.on(() => openSteps());
@@ -563,7 +624,7 @@ export async function startQuestGuide(): Promise<void> {
   });
 
   tryStart("the steps window", () => {
-    stepsWindow = mount(<StepsWindow />, { focus: true }) as typeof stepsWindow;
+    stepsWindow = mount(<StepsWindow rev={++rev} />, { focus: true }) as typeof stepsWindow;
     const key = action("quest_steps_key");
     key.pressed.on(() => openSteps());
   });
@@ -572,6 +633,16 @@ export async function startQuestGuide(): Promise<void> {
     if (!has("game.pauseMenu")) throw new Error("this game build cannot add System page buttons");
     const button = gameNs.pauseMenu.addButton({ label: "Quest steps" });
     button.pressed.on(() => openSteps());
+  });
+
+  tryStart("the pause menu hint", () => {
+    // Shown over the game's pause menu, where the game's own HUD (and the mods' with it) is hidden.
+    hint = mount(<Box />, { surface: "hud", region: "bottom-right", id: "steps-hint", title: "Quest steps hint", hideWithGame: false });
+    gameNs.paused.on((e: { game?: boolean }) => {
+      gamePaused = e.game === true;
+      drawHint();
+    });
+    settingChanged.on("quest_steps_key", () => drawHint());
   });
 
   tryStart("the check-off key", () => {
