@@ -367,7 +367,8 @@ const TRACKER_CHARS = 32;
  * only as one short line, when the step has no objectives to count or the player turns it on. Every line is a one-line
  * text cut to fit, because the game sizes a wrapping text as one line high and the next row then draws over it.
  */
-function Tracker({ showStep }: { showStep: boolean }) {
+/** `rev` changes on each redraw: the game draws a component again only when its props change, and this one reads state. */
+function Tracker({ showStep }: { showStep: boolean; rev: number }) {
   const current = guide?.current;
   if (!current) return <Box />;
   const lines = trackerLines();
@@ -398,11 +399,12 @@ function Tracker({ showStep }: { showStep: boolean }) {
 }
 
 let hud: ReturnType<typeof mount> | null = null;
+let trackerRev = 0;
 
 function drawTracker(): void {
   if (!hud) return;
   const on = setting("tracker", true) && fresh();
-  hud.update(on ? <Tracker showStep={setting("tracker_step", false)} /> : <Box />);
+  hud.update(on ? <Tracker showStep={setting("tracker_step", false)} rev={++trackerRev} /> : <Box />);
 }
 
 // ---- Putting it together ----

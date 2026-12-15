@@ -188,6 +188,15 @@ describe('the quest guide in the game', () => {
     expect(items[0]?.icon.file).toBe('images/item-skulltula.png')
   })
 
+  // The game draws a component again only when its props change, so each redraw gives the tracker a new one.
+  it('hands the tracker new props on each redraw, so the game draws it again', () => {
+    const tracker = world.mounts.find((m) => (m.options as { id?: string })?.id === 'tracker')
+    if (!tracker) throw new Error('no tracker mounted')
+    const before = tracker.el as El
+    for (const f of world.every) f()
+    expect((tracker.el as El).props).not.toEqual(before.props)
+  })
+
   it('keeps the tracker to the quest and its objective with the count', () => {
     const hud = world.mounts.find((m) => (m.options as { surface?: string })?.surface === 'hud')
     const text = textOf(hud?.el)
